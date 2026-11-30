@@ -218,7 +218,7 @@ td input[type=number]:focus{border-color:#1e3a8a;background:#fff;}
 
 <div class="modal-bg" id="modalAdel">
   <div class="modal">
-    <div class="modal-title">Registrar adelanto / préstamo <button class="modal-close" onclick="cerrarModalAdel()">✕</button></div>
+    <div class="modal-title"><span id="adelModalTitulo">Registrar adelanto / préstamo</span> <button class="modal-close" onclick="cerrarModalAdel()">✕</button></div>
     <div class="form-grid">
       <div class="field full"><label>Empleado</label><select id="adelEmpleado"></select></div>
       <div class="field full"><label>Tipo</label>
@@ -243,9 +243,16 @@ td input[type=number]:focus{border-color:#1e3a8a;background:#fff;}
         </select>
       </div>
       <div class="field full"><label>Observación (opcional)</label><input type="text" id="adelObs" placeholder="Ej: anticipo diciembre"></div>
+      <div class="field full" id="adelEstadoRow" style="display:none;"><label>Estado</label>
+        <select id="adelEstado">
+          <option value="activo">Activo</option>
+          <option value="saldado">Saldado</option>
+        </select>
+      </div>
       <div class="field full">
         <div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:10px 12px;font-size:11px;color:#92400e;">
-          💡 Al guardar, se carga automáticamente un Egreso por el monto total en la cuenta elegida (la plata sale de Caja YA). Después, el descuento mensual en la liquidación no vuelve a sacar esa plata de Caja — solo reduce lo que se le paga al empleado ese mes.
+          <span id="adelNotaNuevo">💡 Al guardar, se carga automáticamente un Egreso por el monto total en la cuenta elegida (la plata sale de Caja YA). Después, el descuento mensual en la liquidación no vuelve a sacar esa plata de Caja — solo reduce lo que se le paga al empleado ese mes.</span>
+          <span id="adelNotaEdit" style="display:none;">✏️ Al guardar los cambios, también se actualiza el Egreso vinculado en Caja (monto, cuenta, período y detalle), si lo tiene.</span>
         </div>
       </div>
     </div>
@@ -743,12 +750,20 @@ window.renderAdelantos=function(){
         <div class="adel-progress-label"><span>${pagadas} de ${total} ${total>1?'cuotas':'pago'}</span><span>${pct}%</span></div>
         <div class="adel-progress"><div class="adel-progress-bar${pct>=100?' done':''}" style="width:${pct}%"></div></div>
       </div>
-      ${esAdmin?`<div style="display:flex;flex-direction:column;gap:4px;">${!esSaldado?`<button class="btn btn-success btn-sm" onclick="marcarSaldado('${adel.id}')">✓ Saldar</button>`:''}<button class="btn btn-danger btn-sm" onclick="eliminarAdel('${adel.id}')">🗑</button></div>`:''}
+      ${esAdmin?`<div style="display:flex;flex-direction:column;gap:4px;">${!esSaldado?`<button class="btn btn-success btn-sm" onclick="marcarSaldado('${adel.id}')">✓ Saldar</button>`:''}<button class="btn btn-outline btn-sm" onclick="editarAdel('${adel.id}')">✏️ Editar</button><button class="btn btn-danger btn-sm" onclick="eliminarAdel('${adel.id}')">🗑</button></div>`:''}
     </div>`;
   }).join('');
 };
 
+let adelEditId=null;
+function setModoEdicionAdel(on){
+  document.getElementById('adelModalTitulo').textContent=on?'Editar adelanto / préstamo':'Registrar adelanto / préstamo';
+  document.getElementById('adelEstadoRow').style.display=on?'block':'none';
+  document.getElementById('adelNotaNuevo').style.display=on?'none':'inline';
+  document.getElementById('adelNotaEdit').style.display=on?'inline':'none';
+}
 window.abrirModalAdel=function(){
+  adelEditId=null; setModoEdicionAdel(false);
   ['adelMonto','adelCuotas','adelObs'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('adelTipo').value='adelanto';
   document.getElementById('adelInicio').value=periodoActual();
@@ -757,6 +772,27 @@ window.abrirModalAdel=function(){
   document.getElementById('modalAdel').classList.add('open');
 };
 window.cerrarModalAdel=function(){document.getElementById('modalAdel').classList.remove('open');};
+window.editarAdel=function(id){
+  if(currentUser?.rol!=='admin'){toast('Sin permiso','error');return;}
+  const adel=allAdelanto.find(a=>a.id===id);
+  if(!adel){toast('No se encontró el registro','error');return;}
+  adelEditId=id; setModoEdicionAdel(true);
+  const sel=document.getElementById('adelEmpleado');
+  // Si el empleado ya no está en la lista (dado de baja), lo agregamos para no perderlo
+  if(![...sel.options].some(o=>o.value===adel.empleado)){
+    const o=document.createElement('option'); o.value=adel.empleado; o.textContent=adel.empleado; sel.appendChild(o);
+  }
+  sel.value=adel.empleado;
+  document.getElementById('adelTipo').value=adel.tipo;
+  document.getElementById('adelMonto').value=adel.monto;
+  document.getElementById('adelCuotas').value=adel.tipo==='prestamo'?adel.cuotas:'';
+  document.getElementById('adelInicio').value=adel.inicio;
+  document.getElementById('adelObs').value=adel.obs||'';
+  document.getElementById('adelCuenta').value=adel.cuentaOrigen||'Caja';
+  document.getElementById('adelEstado').value=adel.estado==='saldado'?'saldado':'activo';
+  window.toggleCuotas();
+  document.getElementById('modalAdel').classList.add('open');
+};
 window.toggleCuotas=function(){
   const tipo=document.getElementById('adelTipo').value;
   document.getElementById('cuotasRow').style.display=tipo==='prestamo'?'block':'none';
@@ -791,6 +827,44 @@ window.guardarAdel=async function(){
   const cuentaOrigen=document.getElementById('adelCuenta')?.value||'Caja';
   if(!empleado||monto<=0||!inicio){toast('Completá empleado, monto y mes de inicio','error');return;}
   if(tipo==='prestamo'&&(!cuotas||cuotas<1)){toast('Ingresá la cantidad de cuotas','error');return;}
+
+  // ── MODO EDICIÓN: actualiza el registro y el Egreso vinculado en Caja ──
+  if(adelEditId){
+    const adel=allAdelanto.find(a=>a.id===adelEditId);
+    if(!adel){toast('No se encontró el registro','error');return;}
+    const estado=document.getElementById('adelEstado').value||'activo';
+    try{
+      await updateDoc(doc(db,'adelantos',adelEditId),{
+        empleado,tipo,monto,cuotas:tipo==='prestamo'?cuotas:1,inicio,obs,estado,cuentaOrigen,
+        editadoPor:currentUser.nombre,editadoEn:new Date().toISOString()
+      });
+    }catch(e){
+      toast('Error al guardar los cambios: '+e.message,'error');
+      return;
+    }
+    if(adel.movCajaId){
+      try{
+        await updateDoc(doc(db,'movimientos',adel.movCajaId),{
+          cuenta:cuentaOrigen,
+          cliente:empleado,
+          detalle:(tipo==='prestamo'?'Préstamo a ':'Adelanto a ')+empleado+(obs?(' — '+obs):''),
+          importe:dec2(monto),
+          observaciones:obs,
+          periodo:inicio,
+          tipoAdelanto:tipo
+        });
+      }catch(e){
+        console.warn('No se pudo actualizar el egreso vinculado en Caja:',e);
+        toast('Se guardó el préstamo, pero no se pudo actualizar el egreso en Caja (revisalo a mano)','error');
+        adelEditId=null; window.cerrarModalAdel();
+        return;
+      }
+    }
+    adelEditId=null;
+    window.cerrarModalAdel();
+    toast('Cambios guardados ✓','success');
+    return;
+  }
 
   let movCajaId=null;
   try{
