@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Aguinaldo · GLOBALCOMINT</title>
+<title>Sueldos · GLOBALCOMINT</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
@@ -138,7 +138,6 @@ td input[type=number]:focus{border-color:#1e3a8a;background:#fff;}
 .hist-empty{text-align:center;color:#94a3b8;padding:24px;font-size:13px;}
 .hist-loading{text-align:center;color:#94a3b8;padding:24px;font-size:13px;}
 @media(max-width:700px){.cards{grid-template-columns:1fr 1fr;}td input[type=number]{width:85px;}.form-grid{grid-template-columns:1fr;}}
-select{outline:none;}
 </style>
 </head>
 <body>
@@ -150,9 +149,8 @@ select{outline:none;}
 
 <div id="sistema">
   <header>
-    <div class="header-left"><h1>GLOBALCOMINT</h1><p>Liquidador de Aguinaldo (SAC)</p></div>
+    <div class="header-left"><h1>GLOBALCOMINT</h1><p>Liquidador de Sueldos</p></div>
     <div class="header-right">
-      <a href="sueldos.html" class="home-btn">💼 Sueldos</a>
       <a href="index.html" class="home-btn">🏠 Inicio</a>
       <div class="user-badge" id="userBadge"></div>
       <button class="logout-btn" onclick="cerrarSesion()">Salir</button>
@@ -160,41 +158,99 @@ select{outline:none;}
   </header>
   <div class="container">
     <div class="periodo-row">
-      <label>Semestre</label>
-      <select id="anio" onchange="cargarPeriodo()" style="padding:9px 12px;border-radius:8px;border:1.5px solid #e2e8f0;font-size:14px;font-family:'DM Sans',sans-serif;background:#fff;"></select>
-      <select id="semestre" onchange="cargarPeriodo()" style="padding:9px 12px;border-radius:8px;border:1.5px solid #e2e8f0;font-size:14px;font-family:'DM Sans',sans-serif;background:#fff;">
-        <option value="1">1º semestre (Ene–Jun)</option>
-        <option value="2">2º semestre (Jul–Dic)</option>
-      </select>
+      <label>Período</label>
+      <input type="month" id="periodo" onchange="cargarPeriodo()">
       <span class="badge-periodo" id="badgePeriodo"></span>
       <span class="badge-guardado" id="badgeGuardado">✓ Guardado</span>
       <span class="badge-caja-cargado" id="badgeCajaCargado">📤 Ya cargado a Banco</span>
     </div>
     <div class="cards">
-      <div class="card"><div class="card-label">Empleados</div><div class="card-value" id="totEmp">0</div></div>
-      <div class="card"><div class="card-label">Total bruto base</div><div class="card-value" id="totBruto">$ 0</div></div>
-      <div class="card"><div class="card-label">Total aguinaldo a pagar</div><div class="card-value green" id="totAgui">$ 0</div></div>
+      <div class="card"><div class="card-label">Total Bruto</div><div class="card-value" id="totBruto">$ 0</div></div>
+      <div class="card"><div class="card-label">Autónomos</div><div class="card-value orange" id="totAuto">$ 0</div></div>
+      <div class="card"><div class="card-label">Movilidad</div><div class="card-value" id="totMov">$ 0</div></div>
+      <div class="card"><div class="card-label">Fines de Semana</div><div class="card-value" id="totFS">$ 0</div></div>
+      <div class="card"><div class="card-label">Descuentos</div><div class="card-value red" id="totAdel">$ 0</div></div>
+      <div class="card"><div class="card-label">Dividendos (6 socios)</div><div class="card-value purple" id="totDiv">$ 0</div></div>
+      <div class="card"><div class="card-label">Total Neto a Pagar</div><div class="card-value green" id="totNeto">$ 0</div></div>
+    </div>
+    <div class="adelantos-card">
+      <div class="adelantos-header" onclick="toggleAdelantos()">
+        <div><h3>💳 Adelantos y Préstamos</h3><p id="adelantosResumen">Cargando...</p></div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button class="btn btn-primary btn-sm" onclick="event.stopPropagation();abrirModalAdel()" id="btnNuevoAdel">+ Nuevo</button>
+          <span class="adelantos-toggle" id="adelToggle">▾</span>
+        </div>
+      </div>
+      <div class="adelantos-body" id="adelBody">
+        <div class="adel-lista" id="adelLista"></div>
+      </div>
+    </div>
+    <div class="adelantos-card" id="aguiCard">
+      <div class="adelantos-header" onclick="toggleAguinaldo()">
+        <div><h3>🎁 Aguinaldo</h3><p id="aguiResumen">Cargando...</p></div>
+        <span class="adelantos-toggle" id="aguiToggle">▾</span>
+      </div>
+      <div class="adelantos-body" id="aguiBody">
+        <div class="periodo-row">
+          <label>Semestre</label>
+          <select id="aguiAnio" onchange="cargarAguinaldo()" style="padding:9px 12px;border-radius:8px;border:1.5px solid #e2e8f0;font-size:14px;font-family:'DM Sans',sans-serif;background:#fff;"></select>
+          <select id="aguiSem" onchange="cargarAguinaldo()" style="padding:9px 12px;border-radius:8px;border:1.5px solid #e2e8f0;font-size:14px;font-family:'DM Sans',sans-serif;background:#fff;">
+            <option value="1">1º semestre (Ene–Jun)</option>
+            <option value="2">2º semestre (Jul–Dic)</option>
+          </select>
+          <span class="badge-guardado" id="aguiBadgeGuardado">✓ Guardado</span>
+          <span class="badge-caja-cargado" id="aguiBadgeCaja">📤 Ya cargado a Banco</span>
+        </div>
+        <div class="div-info">💡 <span id="aguiInfoTxt"></span></div>
+        <div class="btn-row" style="margin-bottom:12px;">
+          <button class="btn btn-outline btn-sm" onclick="aguiRecalcularDesdeSueldos()">🔄 Recalcular desde Sueldos</button>
+          <button class="btn btn-primary btn-sm" onclick="aguiCargarACaja()" id="btnAguiCaja">📤 Cargar a Caja</button>
+          <button class="btn btn-danger btn-sm" onclick="aguiRevertirCaja()" id="btnAguiRevertir" style="display:none;">↩️ Revertir carga</button>
+          <button class="btn btn-outline btn-sm" onclick="aguiExcel()">📊 Excel</button>
+        </div>
+        <div class="cards" style="margin-bottom:12px;">
+          <div class="card"><div class="card-label">Empleados</div><div class="card-value" id="aguiTotEmp">0</div></div>
+          <div class="card"><div class="card-label">Total bruto base</div><div class="card-value" id="aguiTotBruto">$ 0</div></div>
+          <div class="card"><div class="card-label">Total aguinaldo</div><div class="card-value green" id="aguiTotAgui">$ 0</div></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="min-width:170px;">Empleado</th>
+                <th>Mejor bruto del semestre <span style="font-weight:400;text-transform:none;font-size:10px;">(auto)</span></th>
+                <th>Bruto base</th>
+                <th>Meses <span style="font-weight:400;text-transform:none;font-size:10px;">(de 6)</span></th>
+                <th style="min-width:140px;">Aguinaldo (50%)</th>
+              </tr>
+            </thead>
+            <tbody id="aguiTbody"></tbody>
+          </table>
+        </div>
+      </div>
     </div>
     <div class="section">
       <div class="section-title">
-        Liquidación de aguinaldo
+        Liquidación mensual
         <div class="btn-row">
-          <button class="btn btn-outline" onclick="recalcularDesdeSueldos()">🔄 Recalcular desde Sueldos</button>
-          <button class="btn btn-primary" onclick="cargarACaja()" id="btnCaja">📤 Cargar a Caja</button>
-          <button class="btn btn-danger" onclick="revertirCargaCaja()" id="btnRevertir" style="display:none;">↩️ Revertir carga</button>
+          <button class="btn btn-outline" onclick="abrirModalEmp()">👤 Empleados</button>
+          <button class="btn btn-outline" onclick="abrirHistorial()">🕘 Historial</button>
+          <button class="btn btn-primary" onclick="cargarACaja()">📤 Cargar a Caja</button>
           <button class="btn btn-outline" onclick="exportarExcel()">📊 Excel</button>
         </div>
       </div>
-      <div class="div-info" id="infoAgui">💡 <span id="infoAguiTxt"></span></div>
+      <div class="div-info" id="divInfo" style="display:none;">💰 <span id="divInfoTxt"></span></div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
               <th style="min-width:170px;">Empleado</th>
-              <th>Mejor bruto del semestre <span style="font-weight:400;text-transform:none;font-size:10px;">(auto, de Sueldos)</span></th>
-              <th>Bruto base</th>
-              <th>Meses <span style="font-weight:400;text-transform:none;font-size:10px;">(de 6)</span></th>
-              <th style="min-width:140px;">Aguinaldo (50%)</th>
+              <th>Bruto</th><th>Autónomo</th>
+              <th>Movilidad <span style="font-weight:400;text-transform:none;font-size:10px;">(auto)</span></th>
+              <th>Fin de sem. <span style="font-weight:400;text-transform:none;font-size:10px;">(auto)</span></th>
+              <th>Descuentos <span style="font-weight:400;text-transform:none;font-size:10px;">(auto)</span></th>
+              <th style="min-width:140px;">Neto a pagar</th>
+              <th>Dividendo <span style="font-weight:400;text-transform:none;font-size:10px;">(info)</span></th>
             </tr>
           </thead>
           <tbody id="tbody"></tbody>
@@ -204,11 +260,90 @@ select{outline:none;}
   </div>
 </div>
 
+<div class="modal-bg" id="modalAdel">
+  <div class="modal">
+    <div class="modal-title"><span id="adelModalTitulo">Registrar adelanto / préstamo</span> <button class="modal-close" onclick="cerrarModalAdel()">✕</button></div>
+    <div class="form-grid">
+      <div class="field full"><label>Empleado</label><select id="adelEmpleado"></select></div>
+      <div class="field full"><label>Tipo</label>
+        <select id="adelTipo" onchange="toggleCuotas()">
+          <option value="adelanto">Adelanto (descuento total en este mes)</option>
+          <option value="prestamo">Préstamo (en cuotas)</option>
+        </select>
+      </div>
+      <div class="field"><label>Monto total ($)</label><input type="number" id="adelMonto" placeholder="0" min="0" oninput="calcCuota()"></div>
+      <div class="field" id="cuotasRow"><label>Cantidad de cuotas</label><input type="number" id="adelCuotas" placeholder="1" min="1" max="24" oninput="calcCuota()"></div>
+      <div class="field full" id="cuotaPreview" style="display:none;">
+        <div style="background:#eff6ff;border-radius:8px;padding:10px 12px;font-size:12px;color:#1e3a8a;">
+          💡 Cuota mensual: <strong id="cuotaValor">$ 0</strong> por <span id="cuotaMeses"></span>
+        </div>
+      </div>
+      <div class="field"><label>Mes de inicio</label><input type="month" id="adelInicio"></div>
+      <div class="field"><label>Cuenta de origen</label>
+        <select id="adelCuenta">
+          <option value="Caja">Caja (efectivo)</option>
+          <option value="Banco">Banco</option>
+          <option value="Mercado Pago">Mercado Pago</option>
+        </select>
+      </div>
+      <div class="field full"><label>Observación (opcional)</label><input type="text" id="adelObs" placeholder="Ej: anticipo diciembre"></div>
+      <div class="field full" id="adelEstadoRow" style="display:none;"><label>Estado</label>
+        <select id="adelEstado">
+          <option value="activo">Activo</option>
+          <option value="saldado">Saldado</option>
+        </select>
+      </div>
+      <div class="field full">
+        <div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:10px 12px;font-size:11px;color:#92400e;">
+          <span id="adelNotaNuevo">💡 Al guardar, se carga automáticamente un Egreso por el monto total en la cuenta elegida (la plata sale de Caja YA). Después, el descuento mensual en la liquidación no vuelve a sacar esa plata de Caja — solo reduce lo que se le paga al empleado ese mes.</span>
+          <span id="adelNotaEdit" style="display:none;">✏️ Al guardar los cambios, también se actualiza el Egreso vinculado en Caja (monto, cuenta, período y detalle), si lo tiene.</span>
+        </div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="guardarAdel()">💾 Guardar</button>
+      <button class="btn btn-outline" onclick="cerrarModalAdel()">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modalEmp">
+  <div class="modal">
+    <div class="modal-title">👤 Gestionar empleados <button class="modal-close" onclick="cerrarModalEmp()">✕</button></div>
+    <div class="form-grid">
+      <div class="field"><label>Nombre completo</label><input type="text" id="empNombre" placeholder="Ej: Juan Pérez"></div>
+      <div class="field"><label>Iniciales (2-3)</label><input type="text" id="empIniciales" placeholder="JP" maxlength="3" style="text-transform:uppercase"></div>
+      <div class="field full" style="display:flex;align-items:center;gap:8px;">
+        <input type="checkbox" id="empEsSocio" style="width:auto;">
+        <label for="empEsSocio" style="margin:0;cursor:pointer;">Es socio (cobra autónomo + dividendo)</label>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="agregarEmpleado()">➕ Agregar</button>
+      <button class="btn btn-outline" onclick="cerrarModalEmp()">Cerrar</button>
+    </div>
+    <div style="margin-top:18px;">
+      <div class="section-title" style="margin-bottom:8px;font-size:13px;">Empleados actuales (<span id="empCount">0</span>)</div>
+      <div id="listaEmpleados" style="display:flex;flex-direction:column;gap:6px;max-height:320px;overflow:auto;"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modalHistorial">
+  <div class="modal wide">
+    <div class="modal-title">🕘 Historial mensual de sueldos <button class="modal-close" onclick="cerrarHistorial()">✕</button></div>
+    <div class="btn-row" style="margin-bottom:14px;">
+      <button class="btn btn-outline" onclick="exportarHistorialExcel()">📊 Exportar historial completo (Excel)</button>
+    </div>
+    <div id="historialCont"><div class="hist-loading">Cargando historial...</div></div>
+  </div>
+</div>
+
 <div class="notif" id="notif"></div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, collection, getDocs, doc, setDoc, addDoc, updateDoc, deleteDoc, getDoc }
+import { getFirestore, collection, onSnapshot, getDocs, doc, setDoc, addDoc, updateDoc, deleteDoc, deleteField, getDoc, query, where }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -237,17 +372,37 @@ let EMPLEADOS = [
   { nombre:'Matías',            iniciales:'MT', esSocio:false },
 ];
 
-let currentUser = null;
-let filas = [];              // filas de la tabla: [{nombre, iniciales, esSocio, ex}]
-let sugeridos = {};          // { nombre: { mejor, meses } } calculado desde las liquidaciones de Sueldos
-let docActual = null;        // doc guardado en 'aguinaldos/{id}' (si existe)
-let tablaLista = false;
-let autosaveTimer = null;
+// Mapeo nombres movilidad → nombres completos
+const MOV_NOMBRES = {
+  'BRUNO':'Bruno Cola','PABLO':'Pablo Mazzolin','DANIEL':'Daniel Nievas',
+  'ADRIAN':'Adrián Juri','DIEGO':'Diego Gómez','SEBASTIAN':'Sebastián Oliveros',
+  'MARIA':'María Angeles','MARIA ANGELES':'María Angeles','ANGELES':'María Angeles',
+  'MATIAS':'Matías','RAMIRO':'Ramiro','HECTOR':'Héctor',
+  'FRANCISCO':'Francisco','FRAN':'Francisco'
+};
+function normalizarNombre(n){
+  if(!n) return '';
+  return MOV_NOMBRES[n.toUpperCase().trim()] || n;
+}
 
-const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+let currentUser = null;
+let movData = {}, fsData = {};
+let allAdelanto = [];
+let allMov = [], allFS = [];   // caches en memoria: SOLO del período actualmente seleccionado
+let tablaLista = false;        // flag: la tabla ya fue construida
+let dividendoPorSocio = 0, periodoDividendo = '';
+let empleadosAnterior = {};   // liquidación del mes anterior (para precargar bruto/autónomo por defecto)
+let historialData = [];       // cache del historial de liquidaciones (docs de 'sueldos')
+let historialCargado = false;
+let liqActualDoc = null;      // doc completo de 'sueldos/{periodo}' cargado actualmente (para saber si ya se cargó a Caja)
 
 function fmt(v){ return '$ '+Math.round(v||0).toLocaleString('es-AR'); }
 function dec2(n){ return Math.round((Number(n||0) + Number.EPSILON) * 100) / 100; }
+function periodoLabel(val){
+  if(!val) return '';
+  const [y,m]=val.split('-');
+  return ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'][parseInt(m)-1]+' '+y;
+}
 function toast(msg,tipo=''){
   const el=document.getElementById('notif');
   el.textContent=msg; el.className='notif '+tipo;
@@ -255,48 +410,105 @@ function toast(msg,tipo=''){
   setTimeout(()=>el.classList.remove('show'),3200);
 }
 function ocultarSpinner(){ document.getElementById('spinnerOverlay').style.display='none'; }
-
-function anioSel(){ return parseInt(document.getElementById('anio').value); }
-function semSel(){ return parseInt(document.getElementById('semestre').value); }
-function semId(){ return anioSel()+'-S'+semSel(); }
-function semLabel(){ return semSel()+'º semestre '+anioSel(); }
-function mesesDelSemestre(){
-  const a=anioSel(), ini=semSel()===1?1:7;
-  return Array.from({length:6},(_,k)=>a+'-'+String(ini+k).padStart(2,'0'));
+function periodoActual(){ return document.getElementById('periodo').value; }
+function restarMeses(periodo,n){
+  let [y,m]=periodo.split('-').map(Number); m-=n;
+  while(m<=0){m+=12;y--;} return y+'-'+String(m).padStart(2,'0');
 }
-function inicialesDe(nombre){ return nombre.split(/\s+/).map(p=>p[0]||'').join('').substring(0,3).toUpperCase()||'?'; }
-function esAdmin(){ return currentUser?.rol==='admin'; }
+function fechaAPeriodo(fecha){
+  if(!fecha) return '';
+  // Soporta dd/mm/yyyy y yyyy-mm-dd
+  if(fecha.includes('/')){const p=fecha.split('/');return p[2]+'-'+p[1].padStart(2,'0');}
+  return fecha.substring(0,7);
+}
 
-// ── Aguinaldo = 50% del mejor bruto del semestre, proporcional a los meses trabajados ──
-function calcAguinaldo(bruto,meses){
-  const b=Number(bruto)||0, m=Math.max(0,Math.min(6,Number(meses)||0));
-  return dec2(b/2*m/6);
+// Trae SOLO los movimientos de Caja del período pedido (filtrado por el
+// campo 'periodo' que ya guarda caja.html), para calcular el neto que
+// determina el dividendo. Antes esto traía la colección 'movimientos'
+// COMPLETA con un listener en vivo — acá se reemplaza por una consulta
+// puntual, del tamaño de un solo mes.
+async function calcularNetoPesosPeriodo(periodo){
+  let ing=0,egr=0;
+  try{
+    const q = query(collection(db,'movimientos'), where('periodo','==',periodo));
+    const snap = await getDocs(q);
+    snap.docs.forEach(d=>{
+      const m=d.data();
+      if(m.cuenta==='Dólares') return;
+      if(m.cuenta==='Cheque'&&m.estadoCheque==='Rechazado') return;
+      const v=Number(m.importe)||0;
+      m.tipo==='Ingreso'?ing+=v:egr+=v;
+    });
+  }catch(e){ console.warn('movimientos (dividendo):',e); }
+  return ing-egr;
+}
+
+function cuotaParaPeriodo(adel,periodo){
+  // "Adelanto" (pago único): siempre descuenta en su mes de inicio, sin
+  // importar si autoMarcarSaldados ya lo marcó "saldado" por el paso del
+  // tiempo (eso es solo un estado visual/histórico, no debe borrar el
+  // descuento del mes al que realmente corresponde).
+  if(adel.tipo==='adelanto') return adel.inicio===periodo?adel.monto:0;
+
+  // "Préstamo" (en cuotas): la cuota de cada mes se calcula siempre igual,
+  // en base a inicio/cuotas — así los meses ya transcurridos conservan su
+  // descuento histórico aunque el préstamo se haya marcado saldado después.
+  const [yi,mi]=adel.inicio.split('-').map(Number);
+  const [yp,mp]=periodo.split('-').map(Number);
+  const diff=(yp-yi)*12+(mp-mi);
+  if(diff<0||diff>=adel.cuotas) return 0;
+
+  // Si se marcó "saldado" manualmente (ej: el empleado pagó el resto por
+  // afuera, en efectivo, antes de terminar las cuotas), no se siguen
+  // descontando cuotas de MESES FUTUROS a partir de hoy. Los meses pasados
+  // o el mes actual mantienen su cuota ya calculada/aplicada.
+  if(adel.estado==='saldado'){
+    const hoy=new Date();
+    const phHoy=hoy.getFullYear()+'-'+String(hoy.getMonth()+1).padStart(2,'0');
+    if(periodo>phHoy) return 0;
+  }
+
+  return Math.round(adel.monto/adel.cuotas);
+}
+function cuotasPagadas(adel,periodo){
+  if(adel.tipo==='adelanto') return adel.inicio<periodo?1:0;
+  const [yi,mi]=adel.inicio.split('-').map(Number);
+  const [yp,mp]=periodo.split('-').map(Number);
+  return Math.max(0,Math.min((yp-yi)*12+(mp-mi),adel.cuotas));
+}
+function descuentoEmpleadoPeriodo(nombre,periodo){
+  return allAdelanto.filter(a=>a.empleado===nombre).reduce((s,a)=>s+cuotaParaPeriodo(a,periodo),0);
 }
 
 // ── SESION ──────────────────────────────────────────────────
+// NOTA: el arranque (initApp) se invoca al FINAL del script, después de que todas
+// las window.* estén asignadas. Esto evita errores "is not a function" causados
+// por el orden de ejecución top-level en módulos ESM.
 function arrancarSesion(){
   const _gcSesion = localStorage.getItem('gc_user');
-  if(!_gcSesion){ location.href=location.origin+location.pathname.replace('aguinaldo.html','index.html'); return; }
+  if(!_gcSesion){ location.href=location.origin+location.pathname.replace('sueldos.html','index.html'); return; }
   currentUser = JSON.parse(_gcSesion);
-  window.cerrarSesion = function(){ localStorage.removeItem('gc_user'); location.href=location.origin+location.pathname.replace('aguinaldo.html','index.html'); };
+  window.cerrarSesion = function(){ localStorage.removeItem('gc_user'); location.href=location.origin+location.pathname.replace('sueldos.html','index.html'); };
   document.getElementById('sistema').style.display='block';
   document.getElementById('userBadge').textContent=(currentUser.rol==='admin'?'👑 ':'👤 ')+currentUser.nombre+' · '+currentUser.rol;
-  if(!esAdmin()){
-    document.getElementById('btnCaja').style.display='none';
+  if(currentUser.rol!=='admin'){
+    const b=document.getElementById('btnNuevoAdel'); if(b) b.style.display='none';
   }
+  aguiInitUI();
   initApp();
 }
 
-async function initApp(){
-  // Año / semestre por defecto según la fecha de hoy
-  const hoy=new Date(), y=hoy.getFullYear();
-  const selA=document.getElementById('anio');
-  for(let a=y-3;a<=y+1;a++){ const o=document.createElement('option'); o.value=a; o.textContent=a; selA.appendChild(o); }
-  selA.value=y;
-  document.getElementById('semestre').value=(hoy.getMonth()+1)<=6?'1':'2';
-
-  try{
-    const snap=await getDoc(doc(db,'config','empleados'));
+function initApp(){
+  // Adelantos y config de empleados son colecciones chicas (decenas de
+  // documentos): el listener en vivo acá no pesa y da comodidad de verlos
+  // actualizados al toque sin recargar.
+  onSnapshot(collection(db,'adelantos'), snap=>{
+    allAdelanto=snap.docs.map(d=>({id:d.id,...d.data()}));
+    if(typeof window.renderAdelantos==='function') window.renderAdelantos();
+    if(typeof window.recalc==='function') window.recalc();
+    autoMarcarSaldados();
+  });
+  onSnapshot(doc(db,'config','empleados'), snap=>{
     if(snap.exists()){
       const lista=snap.data().lista||[];
       if(Array.isArray(lista)&&lista.length>0){
@@ -307,255 +519,1155 @@ async function initApp(){
         })).filter(e=>e.nombre);
       }
     }
-  }catch(e){ console.warn('config/empleados:',e); }
-  await window.cargarPeriodo();
-}
-
-// ── CARGA DEL SEMESTRE ──────────────────────────────────────
-window.cargarPeriodo = async function(){
-  if(autosaveTimer){ clearTimeout(autosaveTimer); autosaveTimer=null; }
-  tablaLista=false;
-  const id=semId(), meses=mesesDelSemestre();
-  const ini=semSel()===1?0:6;
-  document.getElementById('badgePeriodo').textContent=semLabel()+' · '+MESES[ini]+' – '+MESES[ini+5];
-  document.getElementById('infoAguiTxt').innerHTML='Aguinaldo = <strong>50% del mejor sueldo bruto del semestre</strong> ('+MESES[ini]+' a '+MESES[ini+5]+'), proporcional a los meses trabajados. El mejor bruto se toma de las liquidaciones de <strong>Sueldos</strong> ya guardadas; si todavía falta cargar algún mes (ej: diciembre), editá el <strong>Bruto base</strong> a mano.';
-  document.getElementById('badgeGuardado').style.display='none';
-  document.getElementById('badgeCajaCargado').style.display='none';
-  document.getElementById('btnRevertir').style.display='none';
-
-  // 1) Liquidaciones de Sueldos de los 6 meses del semestre
-  sugeridos={};
-  try{
-    const docs=await Promise.all(meses.map(p=>getDoc(doc(db,'sueldos',p))));
-    docs.forEach(s=>{
-      if(!s.exists()) return;
-      const emps=s.data().empleados||{};
-      Object.entries(emps).forEach(([nombre,d])=>{
-        const b=Number(d.bruto)||0;
-        if(b<=0) return;
-        const x=sugeridos[nombre]||(sugeridos[nombre]={mejor:0,meses:0});
-        x.mejor=Math.max(x.mejor,b); x.meses+=1;
-      });
-    });
-  }catch(e){ console.warn('sueldos del semestre:',e); toast('No se pudieron leer las liquidaciones de Sueldos: '+e.message,'error'); }
-
-  // 2) Lo ya guardado de aguinaldo para este semestre
-  docActual=null; let guardada={};
-  try{
-    const s=await getDoc(doc(db,'aguinaldos',id));
-    if(s.exists()){
-      docActual=s.data(); guardada=docActual.empleados||{};
-      marcarGuardado();
-      if(docActual.cargadoACaja){
-        const f=docActual.cargadoACajaFecha?docActual.cargadoACajaFecha.split('-').reverse().join('/'):'';
-        const b=document.getElementById('badgeCajaCargado');
-        b.style.display='inline-block'; b.textContent='📤 Ya cargado a Banco ('+f+')';
-        if(esAdmin()) document.getElementById('btnRevertir').style.display='inline-block';
-      }
-    }
-  }catch(e){ console.warn('aguinaldos:',e); toast('Error al leer lo guardado: '+e.message,'error'); }
-
-  // 3) Filas: empleados actuales + ex-empleados que cobraron sueldo en el semestre
-  filas=EMPLEADOS.map(e=>({nombre:e.nombre,iniciales:e.iniciales,esSocio:e.esSocio,ex:false}));
-  const activos=new Set(EMPLEADOS.map(e=>e.nombre));
-  new Set([...Object.keys(sugeridos),...Object.keys(guardada)]).forEach(n=>{
-    if(!activos.has(n)) filas.push({nombre:n,iniciales:inicialesDe(n),esSocio:false,ex:true});
+    refrescarSelectEmpleados();
+    if(tablaLista && typeof window.cargarPeriodo==='function'){ window.cargarPeriodo(); }
   });
 
+  const hoy=new Date();
+  const mes=String(hoy.getMonth()+1).padStart(2,'0');
+  document.getElementById('periodo').value=`${hoy.getFullYear()}-${mes}`;
+  document.getElementById('badgePeriodo').textContent=periodoLabel(document.getElementById('periodo').value);
+  refrescarSelectEmpleados();
+  document.getElementById('adelInicio').value=document.getElementById('periodo').value;
+  if(typeof window.cargarPeriodo==='function'){
+    window.cargarPeriodo();
+  } else {
+    setTimeout(()=>{ if(typeof window.cargarPeriodo==='function') window.cargarPeriodo(); },0);
+  }
+}
+
+// Llena el <select> de adelantos con la lista actual de empleados
+function refrescarSelectEmpleados(){
+  const sel=document.getElementById('adelEmpleado');
+  if(!sel) return;
+  const actual=sel.value;
+  sel.innerHTML='';
+  EMPLEADOS.forEach(e=>{ const o=document.createElement('option'); o.value=e.nombre; o.textContent=e.nombre; sel.appendChild(o); });
+  if(actual) sel.value=actual;
+}
+
+async function calcDiv(){
+  const periodo=periodoActual();
+  periodoDividendo=restarMeses(periodo,2);
+  const neto=await calcularNetoPesosPeriodo(periodoDividendo);
+  dividendoPorSocio=neto>0?Math.round(neto/8):0;
+  const infoEl=document.getElementById('divInfo');
+  const infoTxt=document.getElementById('divInfoTxt');
+  infoEl.style.display='flex';
+  if(dividendoPorSocio>0){
+    infoTxt.innerHTML=`Neto de <strong>${periodoLabel(periodoDividendo)}</strong>: <strong>${fmt(neto)}</strong> &nbsp;·&nbsp; Dividendo por socio (÷8): <strong>${fmt(dividendoPorSocio)}</strong> &nbsp;·&nbsp; Reserva GLOBALCOMINT: <strong>${fmt(dividendoPorSocio*2)}</strong>`;
+  } else {
+    infoTxt.innerHTML=`Neto de <strong>${periodoLabel(periodoDividendo)}</strong>: <strong>${fmt(neto)}</strong> &nbsp;·&nbsp; Sin dividendo a distribuir`;
+  }
+  document.getElementById('totDiv').textContent=fmt(dividendoPorSocio*6);
+}
+
+async function autoMarcarSaldados(){
+  const hoy=new Date();
+  const ph=hoy.getFullYear()+'-'+String(hoy.getMonth()+1).padStart(2,'0');
+  for(const adel of allAdelanto){
+    if(adel.estado==='saldado') continue;
+    if(adel.tipo==='adelanto'&&adel.inicio<ph) await updateDoc(doc(db,'adelantos',adel.id),{estado:'saldado'});
+    else if(adel.tipo==='prestamo'&&cuotasPagadas(adel,ph)>=adel.cuotas) await updateDoc(doc(db,'adelantos',adel.id),{estado:'saldado'});
+  }
+}
+
+// Trae movilidad + fines de semana SOLO del período pedido (filtrado por
+// 'periodo'), reemplazando los listeners globales que traían las
+// colecciones completas cada vez que cualquiera cargaba un registro nuevo.
+async function cargarMovilidadFSPeriodo(periodo){
+  try{
+    const movQ = query(collection(db,'movilidad'), where('periodo','==',periodo));
+    const movSnap = await getDocs(movQ);
+    allMov = movSnap.docs.map(d=>({id:d.id,...d.data()}));
+  }catch(e){ console.warn('movilidad:',e); allMov=[]; }
+  try{
+    const fsQ = query(collection(db,'finesdesemana'), where('periodo','==',periodo));
+    const fsSnap = await getDocs(fsQ);
+    allFS = fsSnap.docs.map(d=>({id:d.id,...d.data()}));
+  }catch(e){ console.warn('finesdesemana:',e); allFS=[]; }
+}
+
+window.cargarPeriodo = async function(){
+  const periodo=periodoActual();
+  if(autosaveTimer){ clearTimeout(autosaveTimer); autosaveTimer=null; } // cancela autoguardado pendiente del período anterior
+  document.getElementById('badgePeriodo').textContent=periodoLabel(periodo);
+  ocultarBadgeGuardado();
+  document.getElementById('badgeCajaCargado').style.display='none';
+
+  await cargarMovilidadFSPeriodo(periodo);
+  window.actualizarMovFS();
+
+  let guardada={};
+  liqActualDoc=null;
+  try {
+    const liqDoc=await getDoc(doc(db,'sueldos',periodo));
+    if(liqDoc.exists()){
+      liqActualDoc=liqDoc.data();
+      guardada=liqActualDoc.empleados||{};
+      marcarGuardado();
+      if(liqActualDoc.cargadoACaja){
+        document.getElementById('badgeCajaCargado').style.display='inline-block';
+        document.getElementById('badgeCajaCargado').textContent='📤 Ya cargado a Banco ('+(liqActualDoc.cargadoACajaFecha?liqActualDoc.cargadoACajaFecha.split('-').reverse().join('/'):'')+')';
+      }
+    }
+  } catch(e){ console.warn('sueldos:',e); }
+  // Trae la liquidación del mes anterior, para precargar bruto/autónomo como sugerencia editable
+  empleadosAnterior={};
+  try {
+    const liqAnteriorDoc=await getDoc(doc(db,'sueldos',restarMeses(periodo,1)));
+    if(liqAnteriorDoc.exists()){ empleadosAnterior=liqAnteriorDoc.data().empleados||{}; }
+  } catch(e){ console.warn('sueldos anterior:',e); }
+  await calcDiv();
   buildTable(guardada);
   ocultarSpinner();
 };
 
+// ── recalcula movData/fsData para el período actual y actualiza las celdas in-place ──
+// Se invoca luego de cargarMovilidadFSPeriodo. No reconstruye toda la tabla
+// => NO pisa los inputs bruto/autónomo que el usuario esté editando.
+window.actualizarMovFS = function(){
+  const periodo=periodoActual();
+  if(!periodo) return;
+  movData={}; fsData={};
+  allMov.forEach(d=>{
+    const dp=d.periodo||d.mes||(d.fecha?fechaAPeriodo(d.fecha):'');
+    if(dp===periodo){
+      const emp=normalizarNombre(d.empleado||d.nombre||'');
+      if(emp) movData[emp]=(movData[emp]||0)+(Number(d.monto||d.total)||0);
+    }
+  });
+  allFS.forEach(d=>{
+    const dp=d.periodo||d.mes||(d.fecha?fechaAPeriodo(d.fecha):'');
+    if(dp===periodo){
+      const emp=normalizarNombre(d.empleado||d.nombre||'');
+      if(emp) fsData[emp]=(fsData[emp]||0)+(Number(d.monto)||0);
+    }
+  });
+  // Si la tabla todavía no se construyó, no toco el DOM (lo hará buildTable)
+  if(!tablaLista) return;
+  EMPLEADOS.forEach((emp,i)=>{
+    const movEl=document.getElementById('mov-'+i);
+    const fsEl=document.getElementById('fs-'+i);
+    const mov=movData[emp.nombre]||0;
+    const fs=fsData[emp.nombre]||0;
+    if(movEl) movEl.textContent=fmt(mov);
+    if(fsEl) fsEl.textContent=fmt(fs);
+  });
+  window.recalc();
+};
+
+let exEmpleadosPeriodoActual = []; // [{nombre, d}] congelados del período que se está viendo
+
 function buildTable(guardada){
   const tbody=document.getElementById('tbody'); tbody.innerHTML='';
+  tablaLista=false;
+  const periodo=periodoActual();
+  EMPLEADOS.forEach((emp,i)=>{
+    const g=guardada[emp.nombre]||{};
+    const gAnt=empleadosAnterior[emp.nombre]||{};
+    // Si no hay valor guardado para el período actual, se precarga el del mes anterior (editable, para permitir aumentos)
+    const brutoVal=('bruto' in g)?g.bruto:(gAnt.bruto||'');
+    const autoVal=('autonomo' in g)?g.autonomo:(gAnt.autonomo||'');
+    const mov=movData[emp.nombre]||0;
+    const fs=fsData[emp.nombre]||0;
+    const desc=descuentoEmpleadoPeriodo(emp.nombre,periodo);
+    const div=emp.esSocio?dividendoPorSocio:0;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td><div class="emp-cell"><div class="avatar ${emp.esSocio?'av-blue':'av-purple'}">${emp.iniciales}</div><div><div class="emp-name">${emp.nombre}</div><div class="emp-tipo">${emp.esSocio?'Socio':'Empleado'}</div></div></div></td>
+      <td><input type="number" id="bruto-${i}" placeholder="0" min="0" value="${brutoVal}" oninput="recalc()"></td>
+      <td>${emp.esSocio?`<input type="number" id="auto-${i}" placeholder="0" min="0" value="${autoVal}" oninput="recalc()">`:'<div class="dash-cell">—</div>'}</td>
+      <td><div class="auto-val" id="mov-${i}">${fmt(mov)}</div></td>
+      <td><div class="auto-val" id="fs-${i}">${fmt(fs)}</div></td>
+      <td><div class="adel-val${desc===0?' cero':''}" id="adel-${i}">${fmt(desc)}</div></td>
+      <td><div class="neto-val" id="neto-${i}">$ 0</div></td>
+      <td><div class="${emp.esSocio?'div-val'+(div===0?' cero':''):'dash-cell'}" id="div-${i}">${emp.esSocio?fmt(div):'—'}</div></td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  // Empleados dados de baja que igual tienen datos guardados para ESTE
+  // período (ej: trabajó en julio y se lo eliminó de Empleados después).
+  // Se muestran de solo lectura (no se pueden editar hacia adelante) y sus
+  // montos SÍ se suman a los totales / a lo que carga "Cargar a Caja", para
+  // que la tabla nunca muestre menos de lo que realmente se va a pagar.
+  const nombresActivos = new Set(EMPLEADOS.map(e=>e.nombre));
+  exEmpleadosPeriodoActual = Object.keys(guardada)
+    .filter(n=>!nombresActivos.has(n))
+    .map(n=>({nombre:n, d:guardada[n]}));
+
+  const esAdminGhost=currentUser?.rol==='admin';
+  exEmpleadosPeriodoActual.forEach(({nombre,d})=>{
+    const iniciales = nombre.split(/\s+/).map(p=>p[0]||'').join('').substring(0,3).toUpperCase()||'?';
+    const tr=document.createElement('tr');
+    tr.style.opacity='.7';
+    tr.innerHTML=`
+      <td><div class="emp-cell"><div class="avatar av-purple">${iniciales}</div><div><div class="emp-name">${nombre}</div><div class="emp-tipo">Ex-empleado · solo lectura</div></div></div></td>
+      <td style="text-align:right;">${fmt(d.bruto)}</td>
+      <td style="text-align:right;">${d.autonomo?fmt(d.autonomo):'—'}</td>
+      <td><div class="auto-val">${fmt(d.movilidad)}</div></td>
+      <td><div class="auto-val">${fmt(d.finesdesemana)}</div></td>
+      <td><div class="adel-val${(d.descuentos||0)===0?' cero':''}">${fmt(d.descuentos)}</div></td>
+      <td><div class="neto-val${(d.neto||0)<0?' neto-neg':''}">${fmt(d.neto)}</div></td>
+      <td style="display:flex;align-items:center;gap:8px;justify-content:flex-end;">
+        <div class="${d.dividendo?'div-val':'dash-cell'}">${d.dividendo?fmt(d.dividendo):'—'}</div>
+        ${esAdminGhost?`<button class="btn btn-danger btn-sm" onclick="eliminarExEmpleadoPeriodo('${nombre.replace(/'/g,"\\'")}')" title="Quitar este registro de este período (usar solo si es un nombre duplicado/mal cargado, no un ex-empleado real)">🗑</button>`:''}
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  tablaLista=true;   // la tabla está construida: a partir de acá actualizarMovFS puede tocar celdas in-place
+  window.recalc();
+}
+
+window.recalc = function(){
+  const periodo=periodoActual();
+  let tBruto=0,tAuto=0,tMov=0,tFS=0,tAdel=0,tDiv=0,tNeto=0;
+  EMPLEADOS.forEach((emp,i)=>{
+    const bruto=parseFloat(document.getElementById('bruto-'+i)?.value)||0;
+    const auto=emp.esSocio?(parseFloat(document.getElementById('auto-'+i)?.value)||0):0;
+    const mov=movData[emp.nombre]||0;
+    const fs=fsData[emp.nombre]||0;
+    const div=emp.esSocio?dividendoPorSocio:0;
+    const desc=descuentoEmpleadoPeriodo(emp.nombre,periodo);
+    const neto=bruto+auto+mov+fs-desc;
+    const divEl=document.getElementById('div-'+i);
+    if(divEl&&emp.esSocio){divEl.textContent=fmt(div);divEl.className='div-val'+(div===0?' cero':'');}
+    const adelEl=document.getElementById('adel-'+i);
+    if(adelEl){adelEl.textContent=fmt(desc);adelEl.className='adel-val'+(desc===0?' cero':'');}
+    const netoEl=document.getElementById('neto-'+i);
+    if(netoEl){netoEl.textContent=fmt(neto);netoEl.classList.toggle('neto-neg',neto<0);}
+    tBruto+=bruto;tAuto+=auto;tMov+=mov;tFS+=fs;tAdel+=desc;tDiv+=div;tNeto+=neto;
+  });
+  // Suma los ex-empleados con datos congelados de este período (ver buildTable)
+  exEmpleadosPeriodoActual.forEach(({d})=>{
+    tBruto+=d.bruto||0; tAuto+=d.autonomo||0; tMov+=d.movilidad||0; tFS+=d.finesdesemana||0;
+    tAdel+=d.descuentos||0; tDiv+=d.dividendo||0; tNeto+=d.neto||0;
+  });
+  document.getElementById('totBruto').textContent=fmt(tBruto);
+  document.getElementById('totAuto').textContent=fmt(tAuto);
+  document.getElementById('totMov').textContent=fmt(tMov);
+  document.getElementById('totFS').textContent=fmt(tFS);
+  document.getElementById('totAdel').textContent=fmt(tAdel);
+  document.getElementById('totDiv').textContent=fmt(tDiv);
+  const netoEl=document.getElementById('totNeto');
+  netoEl.textContent=fmt(tNeto);
+  netoEl.className='card-value '+(tNeto>=0?'green':'red');
+  programarAutoguardado();
+};
+
+window.toggleAdelantos=function(){
+  const body=document.getElementById('adelBody'),tog=document.getElementById('adelToggle');
+  body.classList.toggle('open'); tog.classList.toggle('open',body.classList.contains('open'));
+};
+
+window.renderAdelantos=function(){
+  const periodo=periodoActual();
+  const activos=allAdelanto.filter(a=>a.estado!=='saldado');
+  const saldados=allAdelanto.filter(a=>a.estado==='saldado');
+  const totalDesc=allAdelanto.reduce((s,a)=>s+cuotaParaPeriodo(a,periodo),0);
+  document.getElementById('adelantosResumen').textContent=activos.length===0?'Sin adelantos ni préstamos activos':`${activos.length} activo${activos.length>1?'s':''} · descuento este mes: ${fmt(totalDesc)}`;
+  const lista=document.getElementById('adelLista');
+  const todos=[...activos,...saldados];
+  if(!todos.length){lista.innerHTML='<div class="adel-empty">Sin adelantos ni préstamos registrados</div>';return;}
+  lista.innerHTML=todos.map(adel=>{
+    const emp=EMPLEADOS.find(e=>e.nombre===adel.empleado)||{iniciales:'?',esSocio:false};
+    const cc=emp.esSocio?'av-blue':'av-purple';
+    const cuota=cuotaParaPeriodo(adel,periodo);
+    const pagadas=cuotasPagadas(adel,periodo);
+    const total=adel.tipo==='adelanto'?1:adel.cuotas;
+    const pct=Math.round((pagadas/total)*100);
+    const esSaldado=adel.estado==='saldado';
+    const esAdmin=currentUser?.rol==='admin';
+    return `<div class="adel-item${esSaldado?' saldado':''}">
+      <div class="adel-avatar ${cc}">${emp.iniciales}</div>
+      <div class="adel-info">
+        <div class="adel-nombre">${adel.empleado} <span class="badge badge-${adel.tipo==='adelanto'?'adelanto':'prestamo'}">${adel.tipo==='adelanto'?'Adelanto':'Préstamo'}</span> <span class="badge badge-${esSaldado?'saldado':'activo'}">${esSaldado?'✓ Saldado':'Activo'}</span></div>
+        <div class="adel-detalle">${adel.tipo==='adelanto'?periodoLabel(adel.inicio):`Desde ${periodoLabel(adel.inicio)} · ${pagadas}/${total} cuotas`}${adel.obs?' · '+adel.obs:''}${adel.cuentaOrigen?' · desde '+adel.cuentaOrigen:''}</div>
+      </div>
+      <div class="adel-montos">
+        <div class="adel-cuota">${cuota>0?'− '+fmt(cuota)+' este mes':esSaldado?'Saldado':'Sin desc. este mes'}</div>
+        <div style="font-size:11px;color:#888;margin-top:2px;">Total: ${fmt(adel.monto)}</div>
+      </div>
+      <div class="adel-progress-wrap">
+        <div class="adel-progress-label"><span>${pagadas} de ${total} ${total>1?'cuotas':'pago'}</span><span>${pct}%</span></div>
+        <div class="adel-progress"><div class="adel-progress-bar${pct>=100?' done':''}" style="width:${pct}%"></div></div>
+      </div>
+      ${esAdmin?`<div style="display:flex;flex-direction:column;gap:4px;">${!esSaldado?`<button class="btn btn-success btn-sm" onclick="marcarSaldado('${adel.id}')">✓ Saldar</button>`:''}<button class="btn btn-outline btn-sm" onclick="editarAdel('${adel.id}')">✏️ Editar</button><button class="btn btn-danger btn-sm" onclick="eliminarAdel('${adel.id}')">🗑</button></div>`:''}
+    </div>`;
+  }).join('');
+};
+
+let adelEditId=null;
+function setModoEdicionAdel(on){
+  document.getElementById('adelModalTitulo').textContent=on?'Editar adelanto / préstamo':'Registrar adelanto / préstamo';
+  document.getElementById('adelEstadoRow').style.display=on?'block':'none';
+  document.getElementById('adelNotaNuevo').style.display=on?'none':'inline';
+  document.getElementById('adelNotaEdit').style.display=on?'inline':'none';
+}
+window.abrirModalAdel=function(){
+  adelEditId=null; setModoEdicionAdel(false);
+  ['adelMonto','adelCuotas','adelObs'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('adelTipo').value='adelanto';
+  document.getElementById('adelInicio').value=periodoActual();
+  const selCuenta=document.getElementById('adelCuenta'); if(selCuenta) selCuenta.value='Caja';
+  window.toggleCuotas();
+  document.getElementById('modalAdel').classList.add('open');
+};
+window.cerrarModalAdel=function(){document.getElementById('modalAdel').classList.remove('open');};
+window.editarAdel=function(id){
+  if(currentUser?.rol!=='admin'){toast('Sin permiso','error');return;}
+  const adel=allAdelanto.find(a=>a.id===id);
+  if(!adel){toast('No se encontró el registro','error');return;}
+  adelEditId=id; setModoEdicionAdel(true);
+  const sel=document.getElementById('adelEmpleado');
+  // Si el empleado ya no está en la lista (dado de baja), lo agregamos para no perderlo
+  if(![...sel.options].some(o=>o.value===adel.empleado)){
+    const o=document.createElement('option'); o.value=adel.empleado; o.textContent=adel.empleado; sel.appendChild(o);
+  }
+  sel.value=adel.empleado;
+  document.getElementById('adelTipo').value=adel.tipo;
+  document.getElementById('adelMonto').value=adel.monto;
+  document.getElementById('adelCuotas').value=adel.tipo==='prestamo'?adel.cuotas:'';
+  document.getElementById('adelInicio').value=adel.inicio;
+  document.getElementById('adelObs').value=adel.obs||'';
+  document.getElementById('adelCuenta').value=adel.cuentaOrigen||'Caja';
+  document.getElementById('adelEstado').value=adel.estado==='saldado'?'saldado':'activo';
+  window.toggleCuotas();
+  document.getElementById('modalAdel').classList.add('open');
+};
+window.toggleCuotas=function(){
+  const tipo=document.getElementById('adelTipo').value;
+  document.getElementById('cuotasRow').style.display=tipo==='prestamo'?'block':'none';
+  document.getElementById('cuotaPreview').style.display=tipo==='prestamo'?'block':'none';
+  window.calcCuota();
+};
+window.calcCuota=function(){
+  const monto=parseFloat(document.getElementById('adelMonto').value)||0;
+  const cuotas=parseInt(document.getElementById('adelCuotas').value)||1;
+  if(document.getElementById('adelTipo').value==='prestamo'&&monto>0){
+    document.getElementById('cuotaValor').textContent=fmt(Math.round(monto/cuotas));
+    document.getElementById('cuotaMeses').textContent=cuotas+(cuotas>1?' meses':' mes');
+  }
+};
+
+// ── REGISTRAR ADELANTO/PRÉSTAMO ───────────────────────────────────────
+// Al guardar, además de crear el registro en 'adelantos' (usado para
+// calcular el descuento mensual en la liquidación), se carga un Egreso
+// COMPLETO en Caja por el monto total — la plata sale de la cuenta elegida
+// en el momento de otorgarlo, no cuando se descuenta del sueldo. El
+// descuento mensual posterior no vuelve a tocar Caja: solo reduce el
+// "Neto a pagar" de ese mes (ver cargarACaja()). Aplica igual para
+// Adelanto (un solo mes) y Préstamo (en cuotas).
+window.guardarAdel=async function(){
+  if(currentUser?.rol!=='admin'){toast('Sin permiso','error');return;}
+  const empleado=document.getElementById('adelEmpleado').value;
+  const tipo=document.getElementById('adelTipo').value;
+  const monto=parseFloat(document.getElementById('adelMonto').value)||0;
+  const cuotas=parseInt(document.getElementById('adelCuotas').value)||1;
+  const inicio=document.getElementById('adelInicio').value;
+  const obs=document.getElementById('adelObs').value.trim();
+  const cuentaOrigen=document.getElementById('adelCuenta')?.value||'Caja';
+  if(!empleado||monto<=0||!inicio){toast('Completá empleado, monto y mes de inicio','error');return;}
+  if(tipo==='prestamo'&&(!cuotas||cuotas<1)){toast('Ingresá la cantidad de cuotas','error');return;}
+
+  // ── MODO EDICIÓN: actualiza el registro y el Egreso vinculado en Caja ──
+  if(adelEditId){
+    const adel=allAdelanto.find(a=>a.id===adelEditId);
+    if(!adel){toast('No se encontró el registro','error');return;}
+    const estado=document.getElementById('adelEstado').value||'activo';
+    try{
+      await updateDoc(doc(db,'adelantos',adelEditId),{
+        empleado,tipo,monto,cuotas:tipo==='prestamo'?cuotas:1,inicio,obs,estado,cuentaOrigen,
+        editadoPor:currentUser.nombre,editadoEn:new Date().toISOString()
+      });
+    }catch(e){
+      toast('Error al guardar los cambios: '+e.message,'error');
+      return;
+    }
+    if(adel.movCajaId){
+      try{
+        await updateDoc(doc(db,'movimientos',adel.movCajaId),{
+          cuenta:cuentaOrigen,
+          cliente:empleado,
+          detalle:(tipo==='prestamo'?'Préstamo a ':'Adelanto a ')+empleado+(obs?(' — '+obs):''),
+          importe:dec2(monto),
+          observaciones:obs,
+          periodo:inicio,
+          tipoAdelanto:tipo
+        });
+      }catch(e){
+        console.warn('No se pudo actualizar el egreso vinculado en Caja:',e);
+        toast('Se guardó el préstamo, pero no se pudo actualizar el egreso en Caja (revisalo a mano)','error');
+        adelEditId=null; window.cerrarModalAdel();
+        return;
+      }
+    }
+    adelEditId=null;
+    window.cerrarModalAdel();
+    toast('Cambios guardados ✓','success');
+    return;
+  }
+
+  let movCajaId=null;
+  try{
+    const refMov = await addDoc(collection(db,'movimientos'),{
+      tipo:'Egreso',
+      cuenta:cuentaOrigen,
+      factura:'',
+      cliente:empleado,
+      detalle:(tipo==='prestamo'?'Préstamo a ':'Adelanto a ')+empleado+(obs?(' — '+obs):''),
+      importe:dec2(monto),
+      observaciones:obs,
+      fecha:new Date().toLocaleDateString('es-AR'),
+      periodo:inicio,
+      ts:Date.now(),
+      creadoPor:currentUser.nombre,
+      origenAdelanto:true,
+      tipoAdelanto:tipo,
+      conceptoSueldos:'sueldos'
+    });
+    movCajaId=refMov.id;
+  }catch(e){
+    toast('Error al cargar el egreso en Caja: '+e.message,'error');
+    return;
+  }
+
+  try{
+    await addDoc(collection(db,'adelantos'),{empleado,tipo,monto,cuotas:tipo==='prestamo'?cuotas:1,inicio,obs,estado:'activo',cuentaOrigen,movCajaId,creadoPor:currentUser.nombre,creadoEn:new Date().toISOString()});
+  }catch(e){
+    toast('Se cargó el egreso en Caja pero falló el registro del adelanto: '+e.message,'error');
+    return;
+  }
+
+  window.cerrarModalAdel();
+  toast('Registrado ✓ · Egreso de '+fmt(monto)+' cargado a '+cuentaOrigen,'success');
+  const body=document.getElementById('adelBody');
+  if(!body.classList.contains('open')){body.classList.add('open');document.getElementById('adelToggle').classList.add('open');}
+};
+window.marcarSaldado=async function(id){await updateDoc(doc(db,'adelantos',id),{estado:'saldado'});toast('Marcado como saldado ✓','success');};
+
+// Al eliminar un adelanto/préstamo, también se borra el Egreso que se había
+// cargado en Caja al otorgarlo (si existe — los que se crearon antes de
+// este cambio no tienen movCajaId, y simplemente no se toca nada en Caja).
+window.eliminarAdel=async function(id){
+  if(!confirm('¿Eliminar este adelanto/préstamo? También se va a eliminar el egreso que se cargó en Caja al otorgarlo (si lo tiene vinculado).'))return;
+  const adel=allAdelanto.find(a=>a.id===id);
+  if(adel?.movCajaId){
+    try{ await deleteDoc(doc(db,'movimientos',adel.movCajaId)); }
+    catch(e){ console.warn('No se pudo eliminar el egreso vinculado en Caja:',e); }
+  }
+  await deleteDoc(doc(db,'adelantos',id));
+  toast('Eliminado','error');
+};
+
+// Construye el objeto "empleados" a partir de los valores ACTUALES en pantalla
+// (mismos inputs que ve el usuario en este momento). Se usa tanto para
+// Guardar como para Cargar a Caja, así los dos SIEMPRE usan los mismos
+// números — nunca puede quedar guardado algo distinto de lo que se ve.
+function construirEmpleadosActual(){
+  const periodo=periodoActual();
+  // Partimos de lo que YA estaba guardado para este período (si lo hay),
+  // así preservamos los datos de empleados que después fueron dados de baja
+  // (ya no están en EMPLEADOS) y evitamos borrarlos al reguardar/autoguardar.
+  const empleados = { ...((liqActualDoc && liqActualDoc.periodo===periodo && liqActualDoc.empleados) || {}) };
+  EMPLEADOS.forEach((emp,i)=>{
+    const bruto=parseFloat(document.getElementById('bruto-'+i)?.value)||0;
+    const auto=emp.esSocio?(parseFloat(document.getElementById('auto-'+i)?.value)||0):0;
+    const mov=movData[emp.nombre]||0,fs=fsData[emp.nombre]||0;
+    const div=emp.esSocio?dividendoPorSocio:0;
+    const desc=descuentoEmpleadoPeriodo(emp.nombre,periodo);
+    empleados[emp.nombre]={bruto,autonomo:auto,movilidad:mov,finesdesemana:fs,dividendo:div,descuentos:desc,neto:bruto+auto+mov+fs-desc};
+  });
+  return empleados;
+}
+
+// Guarda en Firestore el objeto "empleados" ya construido, sin volver a leer
+// el DOM (evita recalcular dos veces y asegura que se persista EXACTAMENTE
+// lo que se acaba de mostrar/usar en pantalla).
+async function guardarEmpleadosEnFirestore(periodo, empleados){
+  await setDoc(doc(db,'sueldos',periodo),{periodo,empleados,periodoDividendo,dividendoPorSocio,updatedAt:new Date().toISOString(),updatedBy:currentUser.nombre},{merge:true});
+  historialCargado=false; // invalida cache del historial para reflejar el nuevo guardado
+}
+
+// ── AUTOGUARDADO ──────────────────────────────────────────────────────
+// La liquidación se guarda sola: cada cambio que afecta los números
+// (tipear un bruto/autónomo, que cambie movilidad/FS, que se cargue un
+// adelanto, o simplemente abrir un período) dispara un guardado con un
+// pequeño retraso (debounce), para no escribir en Firestore en cada tecla.
+let autosaveTimer=null;
+
+function marcarGuardando(){
+  const b=document.getElementById('badgeGuardado');
+  if(!b) return;
+  b.style.display='inline-block';
+  b.style.background='#fef9c3'; b.style.color='#854d0e';
+  b.textContent='💾 Guardando...';
+}
+function marcarGuardado(){
+  const b=document.getElementById('badgeGuardado');
+  if(!b) return;
+  b.style.display='inline-block';
+  b.style.background='#dcfce7'; b.style.color='#166534';
+  b.textContent='✓ Guardado automáticamente';
+}
+function ocultarBadgeGuardado(){
+  const b=document.getElementById('badgeGuardado');
+  if(b) b.style.display='none';
+}
+
+function programarAutoguardado(){
+  if(currentUser?.rol==='viewer') return;  // viewer no guarda nada
+  if(!tablaLista) return;                  // todavía no se construyó la tabla
+  marcarGuardando();
+  if(autosaveTimer) clearTimeout(autosaveTimer);
+  autosaveTimer=setTimeout(()=>{ guardarAhora().catch(e=>toast('Error al autoguardar: '+e.message,'error')); }, 1200);
+}
+
+// Guarda YA MISMO (sin esperar el debounce) los valores actuales en
+// pantalla. La usan tanto el temporizador de autoguardado como
+// "Cargar a Caja" (que necesita la certeza de que lo guardado = lo que se ve).
+async function guardarAhora(){
+  const periodo=periodoActual();
+  const empleados=construirEmpleadosActual();
+  await guardarEmpleadosEnFirestore(periodo, empleados);
+  marcarGuardado();
+  const liqDoc=await getDoc(doc(db,'sueldos',periodo));
+  if(liqDoc.exists()) liqActualDoc=liqDoc.data();
+  return empleados;
+}
+
+// Elimina, dentro del período actualmente abierto, la entrada guardada bajo
+// un nombre que ya no está en la lista de Empleados (fila "Ex-empleado ·
+// solo lectura"). Pensado para limpiar duplicados por nombres mal
+// escritos/renombrados — NO usar para borrar el sueldo de alguien que
+// realmente trabajó y dejó la empresa, porque esa plata desaparece del
+// historial de ese período.
+window.eliminarExEmpleadoPeriodo=async function(nombre){
+  if(currentUser?.rol!=='admin'){toast('Sin permiso','error');return;}
+  const periodo=periodoActual();
+  if(!confirm(`¿Quitar el registro de "${nombre}" de la liquidación de ${periodoLabel(periodo)}?\n\nUsalo solo si es un nombre duplicado o mal cargado. Si esta persona realmente trabajó ese mes y después dejó la empresa, NO lo borres: se perdería ese pago del historial.`)) return;
+  try{
+    await updateDoc(doc(db,'sueldos',periodo),{ ['empleados.'+nombre]: deleteField() });
+    toast('Registro eliminado de este período ✓','success');
+    await window.cargarPeriodo();
+  }catch(e){ toast('Error al eliminar: '+e.message,'error'); }
+};
+
+// ── CARGA DE SUELDOS A CAJA (Banco) ─────────────────────────────────
+// Los sueldos siempre salen de la cuenta Banco. Crea un Egreso por cada
+// empleado con neto > 0, usando el mismo formato de fecha (dd/mm/aaaa) que
+// usa caja.html. Es re-ejecutable (por si hay que corregir un importe y
+// recargar), pero SIEMPRE pide confirmación explícita si ya se había cargado
+// antes, para evitar duplicar egresos en Caja sin querer.
+// Cada Egreso también lleva el desglose por concepto (Sueldo Neto = Bruto -
+// Descuentos, Autónomo, Movilidad, Fin de Semana) para que Caja pueda armar
+// el resumen de "Costo de Personal" en Cuenta Corriente sin tener que
+// adivinar de dónde sale cada peso.
+window.cargarACaja=async function(){
+  if(currentUser?.rol!=='admin'){toast('Sin permiso','error');return;}
+  const periodo=periodoActual();
+
+  // Fuerza un guardado INMEDIATO con los valores actuales en pantalla,
+  // cancelando cualquier autoguardado pendiente. Así "Cargar a Caja" nunca
+  // depende del timing del debounce: lo que se ve en pantalla es
+  // exactamente lo que se guarda y lo que se manda a Banco.
+  if(autosaveTimer){ clearTimeout(autosaveTimer); autosaveTimer=null; }
+  let empleados;
+  try {
+    empleados = await guardarAhora();
+  } catch(e){ toast('Error al guardar antes de cargar a Caja: '+e.message,'error'); return; }
+
+  const netos = Object.entries(empleados).filter(([,d])=>(d.neto||0)>0);
+  if(!netos.length){ toast('No hay netos positivos para cargar en este período','error'); return; }
+
+  // Solo para saber si este período ya se había cargado antes (evitar duplicar)
+  let liqData={};
+  try {
+    const liqSnap = await getDoc(doc(db,'sueldos',periodo));
+    if(liqSnap.exists()) liqData = liqSnap.data();
+  } catch(e){ toast('Error al leer la liquidación: '+e.message,'error'); return; }
+
+  const yaCargado = !!liqData.cargadoACaja;
+  const fechaSugerida = new Date().toISOString().split('T')[0];
+  const fechaPago = prompt('Fecha de pago de los sueldos (yyyy-mm-dd):', fechaSugerida);
+  if(!fechaPago) return;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(fechaPago)){ toast('Formato de fecha inválido. Usá yyyy-mm-dd','error'); return; }
+
+  const totalNeto = netos.reduce((s,[,d])=>s+(d.neto||0),0);
+  const mensaje = yaCargado
+    ? `⚠️ Este período (${periodoLabel(periodo)}) ya se cargó a Banco el ${liqData.cargadoACajaFecha?liqData.cargadoACajaFecha.split('-').reverse().join('/'):'(fecha desconocida)'}.\n\nSi continuás, se van a crear ${netos.length} egresos NUEVOS en Caja (podrían quedar DUPLICADOS si los anteriores siguen ahí).\n\n¿Seguro que querés continuar?`
+    : `Se van a cargar ${netos.length} egresos en BANCO por un total de ${fmt(totalNeto)}, con fecha ${fechaPago.split('-').reverse().join('/')}.\n\n¿Confirmar?`;
+  if(!confirm(mensaje)) return;
+
+  const fechaAR = fechaPago.split('-').reverse().join('/'); // caja.html usa dd/mm/aaaa
+  const periodoMovimiento = fechaPago.substring(0,7);       // yyyy-mm, para que quede filtrable igual que el resto de Caja
+  const idsCreados = [];
+  let count=0;
+
+  try {
+    for(const [nombre, d] of netos){
+      const ref = await addDoc(collection(db,'movimientos'),{
+        tipo:'Egreso',
+        cuenta:'Banco',
+        factura:'',
+        cliente:nombre,
+        detalle:'Sueldo '+periodoLabel(periodo),
+        importe:d.neto||0,
+        conceptoSueldoNeto: dec2((d.bruto||0)-(d.descuentos||0)),
+        conceptoAutonomo: dec2(d.autonomo||0),
+        conceptoMovilidad: dec2(d.movilidad||0),
+        conceptoFinDeSemana: dec2(d.finesdesemana||0),
+        observaciones:'Cargado automáticamente desde Sueldos',
+        fecha:fechaAR,
+        periodo:periodoMovimiento,
+        ts:Date.now(),
+        creadoPor:currentUser.nombre,
+        origenSueldos:true,
+        periodoSueldos:periodo
+      });
+      idsCreados.push(ref.id);
+      count++;
+    }
+
+    await updateDoc(doc(db,'sueldos',periodo),{
+      cargadoACaja:true,
+      cargadoACajaFecha:fechaPago,
+      cargadoACajaPor:currentUser.nombre,
+      cargadoACajaTs:Date.now(),
+      // Guardamos los ids de los movimientos generados en esta pasada, para
+      // poder revertir (borrar) puntualmente si hace falta corregir algo.
+      cargadoACajaMovIds: [...(liqData.cargadoACajaMovIds||[]), ...idsCreados]
+    });
+
+    liqActualDoc = { ...liqData, cargadoACaja:true, cargadoACajaFecha:fechaPago, cargadoACajaMovIds:[...(liqData.cargadoACajaMovIds||[]),...idsCreados] };
+    document.getElementById('badgeCajaCargado').style.display='inline-block';
+    document.getElementById('badgeCajaCargado').textContent='📤 Ya cargado a Banco ('+fechaAR+')';
+    toast(`✅ ${count} sueldos cargados a Banco por ${fmt(totalNeto)}`,'success');
+
+    // Si el mes al que corresponde el pago (periodoMovimiento) coincide con
+    // el período de dividendo actualmente mostrado, refrescamos el cálculo
+    // para reflejar este nuevo egreso.
+    if(periodoMovimiento===periodoDividendo){ await calcDiv(); window.recalc(); }
+  } catch(e){
+    toast('❌ Error al cargar a Caja: '+e.message,'error');
+  }
+};
+
+// ── REVERTIR CARGA A CAJA ────────────────────────────────────────────
+// Borra únicamente los movimientos de Caja que se generaron automáticamente
+// desde esta liquidación (usando los ids guardados en cargadoACajaMovIds),
+// y limpia el flag para poder recargar limpio.
+window.revertirCargaCaja=async function(){
+  if(currentUser?.rol!=='admin'){toast('Sin permiso','error');return;}
+  const periodo=periodoActual();
+  let liqSnap;
+  try { liqSnap = await getDoc(doc(db,'sueldos',periodo)); } catch(e){ toast('Error: '+e.message,'error'); return; }
+  if(!liqSnap.exists()){ toast('No hay liquidación guardada para este período','error'); return; }
+  const liqData = liqSnap.data();
+  const ids = liqData.cargadoACajaMovIds||[];
+  if(!ids.length){ toast('No hay movimientos registrados para revertir en este período','error'); return; }
+  if(!confirm(`¿Eliminar los ${ids.length} egresos en Banco generados por la carga de sueldos de ${periodoLabel(periodo)}? Esta acción no se puede deshacer.`)) return;
+
+  let eliminados=0;
+  for(const id of ids){
+    try { await deleteDoc(doc(db,'movimientos',id)); eliminados++; } catch(e){ /* puede que ya no exista */ }
+  }
+  await updateDoc(doc(db,'sueldos',periodo),{ cargadoACaja:false, cargadoACajaMovIds:[] });
+  document.getElementById('badgeCajaCargado').style.display='none';
+  toast(`↩️ ${eliminados} movimientos eliminados de Caja. Podés recargar cuando quieras.`,'success');
+};
+
+window.exportarExcel=function(){
+  const periodo=periodoActual(),label=periodoLabel(periodo);
+  const filas=[['Empleado','Tipo','Bruto','Autónomo','Movilidad','Fin de Semana','Descuentos','Neto a Pagar','Dividendo (info)']];
+  EMPLEADOS.forEach((emp,i)=>{
+    const bruto=parseFloat(document.getElementById('bruto-'+i)?.value)||0;
+    const auto=emp.esSocio?(parseFloat(document.getElementById('auto-'+i)?.value)||0):0;
+    const mov=movData[emp.nombre]||0,fs=fsData[emp.nombre]||0;
+    const div=emp.esSocio?dividendoPorSocio:0;
+    const desc=descuentoEmpleadoPeriodo(emp.nombre,periodo);
+    filas.push([emp.nombre,emp.esSocio?'Socio':'Empleado',bruto,auto,mov,fs,desc,bruto+auto+mov+fs-desc,div]);
+  });
+  const resDiv=[['Concepto','Valor'],['Período base',periodoLabel(periodoDividendo)],['Dividendo por socio',dividendoPorSocio],['Reserva GLOBALCOMINT',dividendoPorSocio*2]];
+  const ws1=XLSX.utils.aoa_to_sheet(filas); ws1['!cols']=[22,10,14,12,14,14,14,14,16].map(w=>({wch:w}));
+  const ws2=XLSX.utils.aoa_to_sheet(resDiv); ws2['!cols']=[30,16].map(w=>({wch:w}));
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws1,label);
+  XLSX.utils.book_append_sheet(wb,ws2,'Dividendo '+periodoLabel(periodoDividendo));
+  XLSX.writeFile(wb,`Sueldos_${periodo}.xlsx`);
+  toast('Excel exportado ✓','success');
+};
+
+// ── HISTORIAL MENSUAL DE LIQUIDACIONES ────────────────────────────────
+// Lee todos los docs de la colección 'sueldos' (uno por período ya guardado)
+// y arma un historial mes a mes con el detalle de todos los empleados.
+// Es una colección chica (un doc por mes) y se carga bajo demanda al abrir
+// el modal, cacheada en memoria — no se toca en la carga normal de la página.
+window.abrirHistorial=async function(){
+  document.getElementById('modalHistorial').classList.add('open');
+  if(!historialCargado){
+    document.getElementById('historialCont').innerHTML='<div class="hist-loading">Cargando historial...</div>';
+    try {
+      const snap=await getDocs(collection(db,'sueldos'));
+      historialData=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.periodo.localeCompare(a.periodo));
+      historialCargado=true;
+    } catch(e){
+      document.getElementById('historialCont').innerHTML='<div class="hist-empty">Error al cargar el historial: '+e.message+'</div>';
+      return;
+    }
+  }
+  renderHistorial();
+};
+window.cerrarHistorial=function(){ document.getElementById('modalHistorial').classList.remove('open'); };
+
+function renderHistorial(){
+  const cont=document.getElementById('historialCont');
+  if(!historialData.length){ cont.innerHTML='<div class="hist-empty">Todavía no hay liquidaciones guardadas.<br>Usá el botón "💾 Guardar" en cada período para que empiecen a aparecer acá.</div>'; return; }
+
+  // Agrupa los períodos guardados por año (extraído de "YYYY-MM")
+  const porAnio={};
+  historialData.forEach((liq,idx)=>{
+    const anio=liq.periodo.split('-')[0];
+    if(!porAnio[anio]) porAnio[anio]=[];
+    porAnio[anio].push({liq,idx});
+  });
+  const anios=Object.keys(porAnio).sort((a,b)=>b.localeCompare(a));
+  const anioActual=periodoActual().split('-')[0];
+
+  cont.innerHTML=anios.map(anio=>{
+    let aBruto=0,aDesc=0,aNeto=0,aDiv=0;
+    const mesesHtml=porAnio[anio].map(({liq,idx})=>{
+      const emps=liq.empleados||{};
+      let tBruto=0,tAuto=0,tMov=0,tFS=0,tDesc=0,tNeto=0;
+      // Unión de la lista de empleados ACTUAL + cualquier nombre guardado en
+      // este período que ya no esté en la lista (ej: alguien dado de baja).
+      // Así el histórico nunca "pierde" a quien trabajó ese mes, aunque
+      // después se lo haya eliminado de Empleados.
+      const nombresEnLista = new Set(EMPLEADOS.map(e=>e.nombre));
+      const exEmpleados = Object.keys(emps).filter(n=>!nombresEnLista.has(n));
+      const listaParaMostrar = [
+        ...EMPLEADOS,
+        ...exEmpleados.map(n=>({nombre:n, iniciales:n.split(/\s+/).map(p=>p[0]||'').join('').substring(0,3).toUpperCase()||'?', esSocio:false, exEmpleado:true}))
+      ];
+      const filas=listaParaMostrar.map(e=>{
+        const d=emps[e.nombre];
+        if(!d) return null;
+        tBruto+=d.bruto||0; tAuto+=d.autonomo||0; tMov+=d.movilidad||0; tFS+=d.finesdesemana||0; tDesc+=d.descuentos||0; tNeto+=d.neto||0;
+        return `<tr>
+          <td><div class="emp-cell"><div class="avatar ${e.esSocio?'av-blue':'av-purple'}" style="width:26px;height:26px;font-size:10px;">${e.iniciales}</div><div class="emp-name" style="font-size:12px;">${e.nombre}${e.exEmpleado?' <span class="badge" style="background:#f1f5f9;color:#64748b;">Ex-empleado</span>':''}</div></div></td>
+          <td style="text-align:right;">${fmt(d.bruto)}</td>
+          <td style="text-align:right;">${e.esSocio?fmt(d.autonomo):'—'}</td>
+          <td style="text-align:right;">${fmt(d.movilidad)}</td>
+          <td style="text-align:right;">${fmt(d.finesdesemana)}</td>
+          <td style="text-align:right;color:${(d.descuentos||0)>0?'#dc2626':'#d1d5db'};font-weight:600;">${fmt(d.descuentos)}</td>
+          <td style="text-align:right;font-weight:700;color:${(d.neto||0)>=0?'#16a34a':'#dc2626'};">${fmt(d.neto)}</td>
+        </tr>`;
+      }).filter(Boolean).join('');
+      const divTotal=liq.dividendoPorSocio? liq.dividendoPorSocio*6:0;
+      aBruto+=tBruto; aDesc+=tDesc; aNeto+=tNeto; aDiv+=divTotal;
+      const cajaBadge = liq.cargadoACaja
+        ? ` <span class="badge badge-activo" style="background:#dbeafe;color:#1e40af;">📤 en Banco</span>`
+        : '';
+      return `<div class="hist-periodo">
+        <div class="hist-periodo-header" onclick="toggleHistPeriodo(${idx})">
+          <div class="hist-periodo-label">${periodoLabel(liq.periodo)}${liq.periodo===periodoActual()?' <span class="badge badge-activo">actual</span>':''}${cajaBadge}</div>
+          <div class="hist-periodo-totales">
+            <span>Bruto: <b>${fmt(tBruto)}</b></span>
+            <span>Descuentos: <b style="color:${tDesc>0?'#dc2626':'inherit'}">${fmt(tDesc)}</b></span>
+            <span>Dividendos: <b>${fmt(divTotal)}</b></span>
+            <span>Total neto pagado: <b style="color:#16a34a">${fmt(tNeto)}</b></span>
+          </div>
+          <span class="hist-periodo-toggle" id="histTog-${idx}">▾</span>
+        </div>
+        <div class="hist-periodo-body" id="histBody-${idx}">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Empleado</th><th>Bruto</th><th>Autónomo</th><th>Movilidad</th><th>Fin sem.</th><th>Descuentos</th><th>Neto pagado</th></tr></thead>
+              <tbody>${filas}</tbody>
+            </table>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+    const abierto=anio===anioActual;
+    return `<div class="hist-anio">
+      <div class="hist-anio-header" onclick="toggleHistAnio('${anio}')">
+        <div class="hist-anio-label">📅 ${anio}</div>
+        <div class="hist-anio-totales">
+          <span>${porAnio[anio].length} mes${porAnio[anio].length>1?'es':''} guardado${porAnio[anio].length>1?'s':''}</span>
+          <span>Bruto: <b>${fmt(aBruto)}</b></span>
+          <span>Descuentos: <b style="color:${aDesc>0?'#dc2626':'inherit'}">${fmt(aDesc)}</b></span>
+          <span>Total neto pagado: <b style="color:#16a34a">${fmt(aNeto)}</b></span>
+        </div>
+        <span class="hist-anio-toggle${abierto?' open':''}" id="histAnioTog-${anio}">▾</span>
+      </div>
+      <div class="hist-anio-body${abierto?' open':''}" id="histAnioBody-${anio}">${mesesHtml}</div>
+    </div>`;
+  }).join('');
+}
+
+window.toggleHistAnio=function(anio){
+  const body=document.getElementById('histAnioBody-'+anio),tog=document.getElementById('histAnioTog-'+anio);
+  body.classList.toggle('open'); tog.classList.toggle('open',body.classList.contains('open'));
+};
+
+window.toggleHistPeriodo=function(idx){
+  const body=document.getElementById('histBody-'+idx),tog=document.getElementById('histTog-'+idx);
+  body.classList.toggle('open'); tog.classList.toggle('open',body.classList.contains('open'));
+};
+
+// Exporta TODO el historial a un único Excel: una fila por empleado y por período,
+// para poder filtrar/pivotear libremente (por mes, por empleado, etc.)
+window.exportarHistorialExcel=async function(){
+  if(!historialCargado){
+    try {
+      const snap=await getDocs(collection(db,'sueldos'));
+      historialData=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.periodo.localeCompare(a.periodo));
+      historialCargado=true;
+    } catch(e){ toast('Error: '+e.message,'error'); return; }
+  }
+  if(!historialData.length){ toast('No hay liquidaciones guardadas todavía','error'); return; }
+  const filas=[['Período','Empleado','Tipo','Bruto','Autónomo','Movilidad','Fin de Semana','Descuentos','Neto Pagado','Dividendo (info)']];
+  historialData.slice().sort((a,b)=>a.periodo.localeCompare(b.periodo)).forEach(liq=>{
+    const emps=liq.empleados||{};
+    EMPLEADOS.forEach(e=>{
+      const d=emps[e.nombre];
+      if(!d) return;
+      filas.push([periodoLabel(liq.periodo),e.nombre,e.esSocio?'Socio':'Empleado',d.bruto||0,d.autonomo||0,d.movilidad||0,d.finesdesemana||0,d.descuentos||0,d.neto||0,d.dividendo||0]);
+    });
+  });
+  const ws=XLSX.utils.aoa_to_sheet(filas);
+  ws['!cols']=[14,22,10,14,12,14,14,14,14,16].map(w=>({wch:w}));
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Historial sueldos');
+  XLSX.writeFile(wb,`Historial_Sueldos_GLOBALCOMINT.xlsx`);
+  toast('Historial exportado ✓','success');
+};
+
+// ── GESTIÓN DE EMPLEADOS ─────────────────────────────────────────────
+window.abrirModalEmp=function(){
+  document.getElementById('empNombre').value='';
+  document.getElementById('empIniciales').value='';
+  document.getElementById('empEsSocio').checked=false;
+  renderListaEmpleados();
+  document.getElementById('modalEmp').classList.add('open');
+};
+window.cerrarModalEmp=function(){document.getElementById('modalEmp').classList.remove('open');};
+
+function renderListaEmpleados(){
+  const cont=document.getElementById('listaEmpleados');
+  if(!cont) return;
+  const cnt=document.getElementById('empCount');
+  if(cnt) cnt.textContent=EMPLEADOS.length;
+  const esAdmin=currentUser?.rol==='admin';
+  cont.innerHTML=EMPLEADOS.map((e,i)=>`
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div class="avatar ${e.esSocio?'av-blue':'av-purple'}" style="width:32px;height:32px;font-size:11px;">${e.iniciales}</div>
+        <div>
+          <div style="font-weight:600;color:#1a1a2e;">${e.nombre}</div>
+          <div style="font-size:11px;color:#888;">${e.esSocio?'Socio':'Empleado'}</div>
+        </div>
+      </div>
+      ${esAdmin?`<button class="btn btn-danger btn-sm" onclick="eliminarEmpleado(${i})">🗑 Eliminar</button>`:''}
+    </div>
+  `).join('')||'<div style="color:#888;text-align:center;padding:12px;">Sin empleados</div>';
+}
+
+window.agregarEmpleado=async function(){
+  if(currentUser?.rol!=='admin'){toast('Sin permiso. Solo admin puede agregar empleados.','error');return;}
+  const nombre=document.getElementById('empNombre').value.trim();
+  let iniciales=document.getElementById('empIniciales').value.trim().toUpperCase();
+  const esSocio=document.getElementById('empEsSocio').checked;
+  if(!nombre){toast('Completá el nombre','error');return;}
+  if(!iniciales){
+    iniciales=nombre.split(/\s+/).map(p=>p[0]||'').join('').substring(0,3).toUpperCase();
+  }
+  if(EMPLEADOS.some(e=>e.nombre.toLowerCase()===nombre.toLowerCase())){toast('Ya existe ese empleado','error');return;}
+  if(EMPLEADOS.some(e=>e.iniciales===iniciales)){toast('Ya existen esas iniciales: '+iniciales,'error');return;}
+  EMPLEADOS.push({nombre,iniciales,esSocio});
+  try {
+    await guardarEmpleadosFS();
+    toast('Empleado agregado ✓','success');
+    document.getElementById('empNombre').value='';
+    document.getElementById('empIniciales').value='';
+    document.getElementById('empEsSocio').checked=false;
+  } catch(e){ toast('Error: '+e.message,'error'); }
+};
+
+window.eliminarEmpleado=async function(i){
+  if(currentUser?.rol!=='admin'){toast('Sin permiso','error');return;}
+  if(i<0||i>=EMPLEADOS.length) return;
+  if(!confirm('¿Eliminar a '+EMPLEADOS[i].nombre+'?\n\nLos adelantos y registros de movilidad existentes se conservan, pero el empleado dejará de aparecer en nuevas liquidaciones.')) return;
+  EMPLEADOS.splice(i,1);
+  try {
+    await guardarEmpleadosFS();
+    toast('Empleado eliminado','error');
+  } catch(e){ toast('Error: '+e.message,'error'); }
+};
+
+async function guardarEmpleadosFS(){
+  await setDoc(doc(db,'config','empleados'),{
+    lista:EMPLEADOS.map(e=>({nombre:e.nombre,iniciales:e.iniciales,esSocio:!!e.esSocio})),
+    updatedAt:new Date().toISOString(),
+    updatedBy:currentUser?.nombre||'unknown'
+  });
+  renderListaEmpleados();
+}
+
+// ── ARRANQUE ─────────────────────────────────────────────────
+// Se llama al FINAL, cuando todas las window.* ya están asignadas.
+// ══ AGUINALDO (SAC) ═══════════════════════════════════════════════════
+// Aguinaldo = 50% del MEJOR sueldo bruto del semestre, proporcional a los
+// meses trabajados (6 = semestre completo). El mejor bruto se toma de las
+// liquidaciones ya guardadas en 'sueldos' (solo lectura). Lo editado se
+// guarda en la colección propia 'aguinaldos' (doc "2026-S2"). Se carga de
+// forma perezosa: no lee nada de Firestore hasta que se abre el card.
+const AGUI_MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+let aguiFilas=[], aguiSugeridos={}, aguiDoc=null, aguiListo=false, aguiCargado=false, aguiTimer=null;
+
+function aguiEsAdmin(){ return currentUser?.rol==='admin'; }
+function aguiAnio(){ return parseInt(document.getElementById('aguiAnio').value); }
+function aguiSemestre(){ return parseInt(document.getElementById('aguiSem').value); }
+function aguiId(){ return aguiAnio()+'-S'+aguiSemestre(); }
+function aguiLabel(){ return aguiSemestre()+'º semestre '+aguiAnio(); }
+function aguiMeses(){
+  const a=aguiAnio(), ini=aguiSemestre()===1?1:7;
+  return Array.from({length:6},(_,k)=>a+'-'+String(ini+k).padStart(2,'0'));
+}
+function aguiIniciales(n){ return n.split(/\s+/).map(p=>p[0]||'').join('').substring(0,3).toUpperCase()||'?'; }
+function aguiCalc(bruto,meses){
+  const b=Number(bruto)||0, m=Math.max(0,Math.min(6,Number(meses)||0));
+  return dec2(b/2*m/6);
+}
+
+function aguiInitUI(){
+  const hoy=new Date(), y=hoy.getFullYear();
+  const selA=document.getElementById('aguiAnio');
+  for(let a=y-3;a<=y+1;a++){ const o=document.createElement('option'); o.value=a; o.textContent=a; selA.appendChild(o); }
+  selA.value=y;
+  document.getElementById('aguiSem').value=(hoy.getMonth()+1)<=6?'1':'2';
+  if(!aguiEsAdmin()) document.getElementById('btnAguiCaja').style.display='none';
+  document.getElementById('aguiResumen').textContent=aguiLabel()+' · abrí para ver el cálculo';
+}
+
+window.toggleAguinaldo=function(){
+  const body=document.getElementById('aguiBody'), tog=document.getElementById('aguiToggle');
+  body.classList.toggle('open'); tog.classList.toggle('open',body.classList.contains('open'));
+  if(body.classList.contains('open')&&!aguiCargado) window.cargarAguinaldo();
+};
+
+window.cargarAguinaldo=async function(){
+  aguiCargado=true; aguiListo=false;
+  if(aguiTimer){ clearTimeout(aguiTimer); aguiTimer=null; }
+  const id=aguiId(), meses=aguiMeses(), ini=aguiSemestre()===1?0:6;
+  document.getElementById('aguiResumen').textContent=aguiLabel()+' · cargando...';
+  document.getElementById('aguiInfoTxt').innerHTML='Aguinaldo = <strong>50% del mejor sueldo bruto del semestre</strong> ('+AGUI_MESES[ini]+' a '+AGUI_MESES[ini+5]+'), proporcional a los meses trabajados. El mejor bruto se toma de las liquidaciones de Sueldos ya guardadas; si falta cargar algún mes (ej: diciembre), editá el <strong>Bruto base</strong> a mano.';
+  ['aguiBadgeGuardado','aguiBadgeCaja'].forEach(x=>document.getElementById(x).style.display='none');
+  document.getElementById('btnAguiRevertir').style.display='none';
+
+  aguiSugeridos={};
+  try{
+    const docs=await Promise.all(meses.map(p=>getDoc(doc(db,'sueldos',p))));
+    docs.forEach(s=>{
+      if(!s.exists()) return;
+      Object.entries(s.data().empleados||{}).forEach(([nombre,d])=>{
+        const b=Number(d.bruto)||0; if(b<=0) return;
+        const x=aguiSugeridos[nombre]||(aguiSugeridos[nombre]={mejor:0,meses:0});
+        x.mejor=Math.max(x.mejor,b); x.meses+=1;
+      });
+    });
+  }catch(e){ console.warn('sueldos del semestre:',e); toast('No se pudieron leer las liquidaciones del semestre: '+e.message,'error'); }
+
+  aguiDoc=null; let guardada={};
+  try{
+    const s=await getDoc(doc(db,'aguinaldos',id));
+    if(s.exists()){
+      aguiDoc=s.data(); guardada=aguiDoc.empleados||{};
+      aguiMarcarGuardado();
+      if(aguiDoc.cargadoACaja){
+        const f=aguiDoc.cargadoACajaFecha?aguiDoc.cargadoACajaFecha.split('-').reverse().join('/'):'';
+        const b=document.getElementById('aguiBadgeCaja'); b.style.display='inline-block'; b.textContent='📤 Ya cargado a Banco ('+f+')';
+        if(aguiEsAdmin()) document.getElementById('btnAguiRevertir').style.display='inline-block';
+      }
+    }
+  }catch(e){ console.warn('aguinaldos:',e); toast('Error al leer lo guardado del aguinaldo: '+e.message,'error'); }
+
+  aguiFilas=EMPLEADOS.map(e=>({nombre:e.nombre,iniciales:e.iniciales,esSocio:e.esSocio,ex:false}));
+  const activos=new Set(EMPLEADOS.map(e=>e.nombre));
+  new Set([...Object.keys(aguiSugeridos),...Object.keys(guardada)]).forEach(n=>{
+    if(!activos.has(n)) aguiFilas.push({nombre:n,iniciales:aguiIniciales(n),esSocio:false,ex:true});
+  });
+  aguiBuildTable(guardada);
+};
+
+function aguiBuildTable(guardada){
+  const tbody=document.getElementById('aguiTbody'); tbody.innerHTML='';
   const ro=currentUser?.rol==='viewer'?' disabled':'';
-  filas.forEach((f,i)=>{
+  aguiFilas.forEach((f,i)=>{
     const g=guardada[f.nombre]||{};
-    const sug=sugeridos[f.nombre]||{mejor:0,meses:0};
+    const sug=aguiSugeridos[f.nombre]||{mejor:0,meses:0};
     const brutoVal=('bruto' in g)?g.bruto:(sug.mejor||'');
     const mesesVal=('meses' in g)?g.meses:(f.ex?(sug.meses||6):6);
     const tr=document.createElement('tr');
     if(f.ex) tr.style.opacity='.8';
     tr.innerHTML=`
       <td><div class="emp-cell"><div class="avatar ${f.esSocio?'av-blue':'av-purple'}">${f.iniciales}</div><div><div class="emp-name">${f.nombre}</div><div class="emp-tipo">${f.ex?'Ex-empleado':(f.esSocio?'Socio':'Empleado')}</div></div></div></td>
-      <td><div class="auto-val" id="mejor-${i}">${sug.mejor?fmt(sug.mejor):'—'}</div></td>
-      <td><input type="number" id="bruto-${i}" placeholder="0" min="0" value="${brutoVal}" oninput="recalc()"${ro}></td>
-      <td><input type="number" id="meses-${i}" min="0" max="6" step="1" value="${mesesVal}" style="width:70px;" oninput="recalc()"${ro}></td>
-      <td><div class="neto-val" id="agui-${i}">$ 0</div></td>
-    `;
+      <td><div class="auto-val">${sug.mejor?fmt(sug.mejor):'—'}</div></td>
+      <td><input type="number" id="aguiBruto-${i}" placeholder="0" min="0" value="${brutoVal}" oninput="aguiRecalc()"${ro}></td>
+      <td><input type="number" id="aguiMeses-${i}" min="0" max="6" step="1" value="${mesesVal}" style="width:70px;" oninput="aguiRecalc()"${ro}></td>
+      <td><div class="neto-val" id="aguiAgui-${i}">$ 0</div></td>`;
     tbody.appendChild(tr);
   });
-  tablaLista=true;
-  window.recalc(false);
+  aguiListo=true;
+  window.aguiRecalc(false);
 }
 
-window.recalc = function(guardar=true){
+window.aguiRecalc=function(guardar=true){
   let tBruto=0,tAgui=0,n=0;
-  filas.forEach((f,i)=>{
-    const bruto=parseFloat(document.getElementById('bruto-'+i)?.value)||0;
-    const meses=parseFloat(document.getElementById('meses-'+i)?.value);
-    const agui=calcAguinaldo(bruto,isNaN(meses)?6:meses);
-    const el=document.getElementById('agui-'+i);
-    if(el) el.textContent=fmt(agui);
-    if(agui>0) n++;
-    tBruto+=bruto; tAgui+=agui;
+  aguiFilas.forEach((f,i)=>{
+    const bruto=parseFloat(document.getElementById('aguiBruto-'+i)?.value)||0;
+    const m=parseFloat(document.getElementById('aguiMeses-'+i)?.value);
+    const ag=aguiCalc(bruto,isNaN(m)?6:m);
+    const el=document.getElementById('aguiAgui-'+i); if(el) el.textContent=fmt(ag);
+    if(ag>0) n++;
+    tBruto+=bruto; tAgui+=ag;
   });
-  document.getElementById('totEmp').textContent=n;
-  document.getElementById('totBruto').textContent=fmt(tBruto);
-  document.getElementById('totAgui').textContent=fmt(tAgui);
-  if(guardar) programarAutoguardado();
+  document.getElementById('aguiTotEmp').textContent=n;
+  document.getElementById('aguiTotBruto').textContent=fmt(tBruto);
+  document.getElementById('aguiTotAgui').textContent=fmt(tAgui);
+  document.getElementById('aguiResumen').textContent=aguiLabel()+' · total a pagar: '+fmt(tAgui);
+  if(guardar) aguiProgramarGuardado();
 };
 
-window.recalcularDesdeSueldos = function(){
+window.aguiRecalcularDesdeSueldos=function(){
   if(currentUser?.rol==='viewer') return;
-  if(!confirm('Esto vuelve a poner el Bruto base en el mejor bruto del semestre según Sueldos (y Meses según corresponda), pisando lo que editaste a mano. ¿Continuar?')) return;
-  filas.forEach((f,i)=>{
-    const sug=sugeridos[f.nombre]||{mejor:0,meses:0};
-    document.getElementById('bruto-'+i).value=sug.mejor||'';
-    document.getElementById('meses-'+i).value=f.ex?(sug.meses||6):6;
+  if(!confirm('Esto vuelve a poner el Bruto base en el mejor bruto del semestre según Sueldos (y los Meses según corresponda), pisando lo que editaste a mano. ¿Continuar?')) return;
+  aguiFilas.forEach((f,i)=>{
+    const sug=aguiSugeridos[f.nombre]||{mejor:0,meses:0};
+    document.getElementById('aguiBruto-'+i).value=sug.mejor||'';
+    document.getElementById('aguiMeses-'+i).value=f.ex?(sug.meses||6):6;
   });
-  window.recalc();
+  window.aguiRecalc();
   toast('Recalculado desde Sueldos ✓','success');
 };
 
-// ── GUARDADO ────────────────────────────────────────────────
-function construirEmpleados(){
-  const empleados={};
-  filas.forEach((f,i)=>{
-    const bruto=parseFloat(document.getElementById('bruto-'+i)?.value)||0;
-    const m=parseFloat(document.getElementById('meses-'+i)?.value);
+function aguiConstruir(){
+  const emp={};
+  aguiFilas.forEach((f,i)=>{
+    const bruto=parseFloat(document.getElementById('aguiBruto-'+i)?.value)||0;
+    const m=parseFloat(document.getElementById('aguiMeses-'+i)?.value);
     const meses=isNaN(m)?6:m;
-    empleados[f.nombre]={bruto,meses,aguinaldo:calcAguinaldo(bruto,meses),mejorBrutoSueldos:(sugeridos[f.nombre]||{}).mejor||0};
+    emp[f.nombre]={bruto,meses,aguinaldo:aguiCalc(bruto,meses),mejorBrutoSueldos:(aguiSugeridos[f.nombre]||{}).mejor||0};
   });
-  return empleados;
+  return emp;
 }
-async function guardarAhora(){
-  const empleados=construirEmpleados();
-  await setDoc(doc(db,'aguinaldos',semId()),{
-    id:semId(),anio:anioSel(),semestre:semSel(),empleados,
+async function aguiGuardarAhora(){
+  const empleados=aguiConstruir();
+  await setDoc(doc(db,'aguinaldos',aguiId()),{
+    id:aguiId(),anio:aguiAnio(),semestre:aguiSemestre(),empleados,
     updatedAt:new Date().toISOString(),updatedBy:currentUser.nombre
   },{merge:true});
-  marcarGuardado();
-  const s=await getDoc(doc(db,'aguinaldos',semId()));
-  if(s.exists()) docActual=s.data();
+  aguiMarcarGuardado();
+  const s=await getDoc(doc(db,'aguinaldos',aguiId()));
+  if(s.exists()) aguiDoc=s.data();
   return empleados;
 }
-function marcarGuardando(){
-  const b=document.getElementById('badgeGuardado');
+function aguiMarcarGuardando(){
+  const b=document.getElementById('aguiBadgeGuardado');
   b.style.display='inline-block'; b.style.background='#fef9c3'; b.style.color='#854d0e'; b.textContent='💾 Guardando...';
 }
-function marcarGuardado(){
-  const b=document.getElementById('badgeGuardado');
+function aguiMarcarGuardado(){
+  const b=document.getElementById('aguiBadgeGuardado');
   b.style.display='inline-block'; b.style.background='#dcfce7'; b.style.color='#166534'; b.textContent='✓ Guardado automáticamente';
 }
-function programarAutoguardado(){
-  if(currentUser?.rol==='viewer') return;
-  if(!tablaLista) return;
-  marcarGuardando();
-  if(autosaveTimer) clearTimeout(autosaveTimer);
-  autosaveTimer=setTimeout(()=>{ guardarAhora().catch(e=>toast('Error al autoguardar: '+e.message,'error')); },1200);
+function aguiProgramarGuardado(){
+  if(currentUser?.rol==='viewer'||!aguiListo) return;
+  aguiMarcarGuardando();
+  if(aguiTimer) clearTimeout(aguiTimer);
+  aguiTimer=setTimeout(()=>{ aguiGuardarAhora().catch(e=>toast('Error al autoguardar el aguinaldo: '+e.message,'error')); },1200);
 }
 
-// ── CARGA A CAJA (Banco) ────────────────────────────────────
-// Crea un Egreso en Banco por cada empleado con aguinaldo > 0. Pide
-// confirmación explícita si el semestre ya se había cargado antes.
-window.cargarACaja=async function(){
-  if(!esAdmin()){toast('Sin permiso','error');return;}
-  if(autosaveTimer){ clearTimeout(autosaveTimer); autosaveTimer=null; }
+// Carga a Caja (Banco): un Egreso por empleado con aguinaldo > 0.
+window.aguiCargarACaja=async function(){
+  if(!aguiEsAdmin()){toast('Sin permiso','error');return;}
+  if(aguiTimer){ clearTimeout(aguiTimer); aguiTimer=null; }
   let empleados;
-  try{ empleados=await guardarAhora(); }
+  try{ empleados=await aguiGuardarAhora(); }
   catch(e){ toast('Error al guardar antes de cargar a Caja: '+e.message,'error'); return; }
-
   const items=Object.entries(empleados).filter(([,d])=>(d.aguinaldo||0)>0);
   if(!items.length){ toast('No hay aguinaldos positivos para cargar','error'); return; }
 
-  const liqData=docActual||{};
-  const yaCargado=!!liqData.cargadoACaja;
+  const liq=aguiDoc||{}, yaCargado=!!liq.cargadoACaja;
   const fechaPago=prompt('Fecha de pago del aguinaldo (yyyy-mm-dd):', new Date().toISOString().split('T')[0]);
   if(!fechaPago) return;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(fechaPago)){ toast('Formato de fecha inválido. Usá yyyy-mm-dd','error'); return; }
-
   const total=items.reduce((s,[,d])=>s+(d.aguinaldo||0),0);
   const msg=yaCargado
-    ? `⚠️ Este aguinaldo (${semLabel()}) ya se cargó a Banco el ${liqData.cargadoACajaFecha?liqData.cargadoACajaFecha.split('-').reverse().join('/'):'(fecha desconocida)'}.\n\nSi continuás, se van a crear ${items.length} egresos MÁS (total ${fmt(total)}) y vas a tener movimientos duplicados en Caja, salvo que primero uses "Revertir carga".\n\n¿Cargar de todos modos?`
+    ? `⚠️ Este aguinaldo (${aguiLabel()}) ya se cargó a Banco el ${liq.cargadoACajaFecha?liq.cargadoACajaFecha.split('-').reverse().join('/'):'(fecha desconocida)'}.\n\nSi continuás, se van a crear ${items.length} egresos MÁS (total ${fmt(total)}) y vas a tener movimientos duplicados en Caja, salvo que primero uses "Revertir carga".\n\n¿Cargar de todos modos?`
     : `Se van a cargar ${items.length} egresos en BANCO por un total de ${fmt(total)}, con fecha ${fechaPago.split('-').reverse().join('/')}.\n\n¿Confirmar?`;
   if(!confirm(msg)) return;
 
-  const fechaAR=fechaPago.split('-').reverse().join('/');
-  const periodoMov=fechaPago.substring(0,7);
-  const ids=[]; let count=0;
+  const fechaAR=fechaPago.split('-').reverse().join('/'), periodoMov=fechaPago.substring(0,7), ids=[];
   try{
     for(const [nombre,d] of items){
       const ref=await addDoc(collection(db,'movimientos'),{
-        tipo:'Egreso',
-        cuenta:'Banco',
-        factura:'',
-        cliente:nombre,
-        detalle:'Aguinaldo '+semLabel(),
-        importe:d.aguinaldo,
-        conceptoAguinaldo:dec2(d.aguinaldo),
-        observaciones:'Cargado automáticamente desde Aguinaldo',
-        fecha:fechaAR,
-        periodo:periodoMov,
-        ts:Date.now(),
-        creadoPor:currentUser.nombre,
-        origenAguinaldo:true,
-        periodoAguinaldo:semId()
+        tipo:'Egreso',cuenta:'Banco',factura:'',cliente:nombre,
+        detalle:'Aguinaldo '+aguiLabel(),importe:d.aguinaldo,conceptoAguinaldo:dec2(d.aguinaldo),
+        observaciones:'Cargado automáticamente desde Sueldos (Aguinaldo)',
+        fecha:fechaAR,periodo:periodoMov,ts:Date.now(),creadoPor:currentUser.nombre,
+        origenAguinaldo:true,periodoAguinaldo:aguiId()
       });
-      ids.push(ref.id); count++;
+      ids.push(ref.id);
     }
-    const todos=[...(liqData.cargadoACajaMovIds||[]),...ids];
-    await updateDoc(doc(db,'aguinaldos',semId()),{
+    const todos=[...(liq.cargadoACajaMovIds||[]),...ids];
+    await updateDoc(doc(db,'aguinaldos',aguiId()),{
       cargadoACaja:true,cargadoACajaFecha:fechaPago,cargadoACajaPor:currentUser.nombre,
       cargadoACajaTs:Date.now(),cargadoACajaMovIds:todos
     });
-    docActual={...liqData,cargadoACaja:true,cargadoACajaFecha:fechaPago,cargadoACajaMovIds:todos};
-    const b=document.getElementById('badgeCajaCargado');
-    b.style.display='inline-block'; b.textContent='📤 Ya cargado a Banco ('+fechaAR+')';
-    document.getElementById('btnRevertir').style.display='inline-block';
-    toast(`✅ ${count} aguinaldos cargados a Banco por ${fmt(total)}`,'success');
-  }catch(e){
-    toast('❌ Error al cargar a Caja: '+e.message,'error');
-  }
+    aguiDoc={...liq,cargadoACaja:true,cargadoACajaFecha:fechaPago,cargadoACajaMovIds:todos};
+    const b=document.getElementById('aguiBadgeCaja'); b.style.display='inline-block'; b.textContent='📤 Ya cargado a Banco ('+fechaAR+')';
+    document.getElementById('btnAguiRevertir').style.display='inline-block';
+    toast(`✅ ${ids.length} aguinaldos cargados a Banco por ${fmt(total)}`,'success');
+  }catch(e){ toast('❌ Error al cargar a Caja: '+e.message,'error'); }
 };
 
-window.revertirCargaCaja=async function(){
-  if(!esAdmin()){toast('Sin permiso','error');return;}
+window.aguiRevertirCaja=async function(){
+  if(!aguiEsAdmin()){toast('Sin permiso','error');return;}
   let s;
-  try{ s=await getDoc(doc(db,'aguinaldos',semId())); }catch(e){ toast('Error: '+e.message,'error'); return; }
-  if(!s.exists()){ toast('No hay aguinaldo guardado para este semestre','error'); return; }
-  const ids=s.data().cargadoACajaMovIds||[];
+  try{ s=await getDoc(doc(db,'aguinaldos',aguiId())); }catch(e){ toast('Error: '+e.message,'error'); return; }
+  const ids=s.exists()?(s.data().cargadoACajaMovIds||[]):[];
   if(!ids.length){ toast('No hay movimientos para revertir','error'); return; }
-  if(!confirm(`¿Eliminar los ${ids.length} egresos en Banco generados por la carga del aguinaldo ${semLabel()}? Esta acción no se puede deshacer.`)) return;
+  if(!confirm(`¿Eliminar los ${ids.length} egresos en Banco generados por la carga del aguinaldo ${aguiLabel()}? Esta acción no se puede deshacer.`)) return;
   let n=0;
   for(const id of ids){ try{ await deleteDoc(doc(db,'movimientos',id)); n++; }catch(e){ /* puede que ya no exista */ } }
-  await updateDoc(doc(db,'aguinaldos',semId()),{cargadoACaja:false,cargadoACajaMovIds:[]});
-  if(docActual){ docActual.cargadoACaja=false; docActual.cargadoACajaMovIds=[]; }
-  document.getElementById('badgeCajaCargado').style.display='none';
-  document.getElementById('btnRevertir').style.display='none';
+  await updateDoc(doc(db,'aguinaldos',aguiId()),{cargadoACaja:false,cargadoACajaMovIds:[]});
+  if(aguiDoc){ aguiDoc.cargadoACaja=false; aguiDoc.cargadoACajaMovIds=[]; }
+  document.getElementById('aguiBadgeCaja').style.display='none';
+  document.getElementById('btnAguiRevertir').style.display='none';
   toast(`↩️ ${n} movimientos eliminados de Caja. Podés recargar cuando quieras.`,'success');
 };
 
-// ── EXCEL ───────────────────────────────────────────────────
-window.exportarExcel=function(){
+window.aguiExcel=function(){
   const data=[['Empleado','Tipo','Mejor bruto del semestre (Sueldos)','Bruto base','Meses (de 6)','Aguinaldo']];
   let tot=0;
-  filas.forEach((f,i)=>{
-    const bruto=parseFloat(document.getElementById('bruto-'+i)?.value)||0;
-    const m=parseFloat(document.getElementById('meses-'+i)?.value);
-    const meses=isNaN(m)?6:m;
-    const ag=calcAguinaldo(bruto,meses); tot+=ag;
-    data.push([f.nombre,f.ex?'Ex-empleado':(f.esSocio?'Socio':'Empleado'),(sugeridos[f.nombre]||{}).mejor||0,bruto,meses,ag]);
+  aguiFilas.forEach((f,i)=>{
+    const bruto=parseFloat(document.getElementById('aguiBruto-'+i)?.value)||0;
+    const m=parseFloat(document.getElementById('aguiMeses-'+i)?.value), meses=isNaN(m)?6:m;
+    const ag=aguiCalc(bruto,meses); tot+=ag;
+    data.push([f.nombre,f.ex?'Ex-empleado':(f.esSocio?'Socio':'Empleado'),(aguiSugeridos[f.nombre]||{}).mejor||0,bruto,meses,ag]);
   });
   data.push(['TOTAL','','','','',dec2(tot)]);
   const ws=XLSX.utils.aoa_to_sheet(data); ws['!cols']=[24,12,30,16,12,16].map(w=>({wch:w}));
-  const wb=XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb,ws,'Aguinaldo '+semId());
-  XLSX.writeFile(wb,`Aguinaldo_${semId()}.xlsx`);
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Aguinaldo '+aguiId());
+  XLSX.writeFile(wb,`Aguinaldo_${aguiId()}.xlsx`);
   toast('Excel exportado ✓','success');
 };
 
-// ── ARRANQUE ─────────────────────────────────────────────────
+
 arrancarSesion();
 </script>
 </body>
