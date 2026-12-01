@@ -35,6 +35,7 @@
     <button class="tab" id="tab-btn-saldos" onclick="switchTab('saldos')">💰 Saldos ▾</button>
     <button class="tab" onclick="switchTab('clientes')">🏢 Clientes</button>
     <button class="tab" onclick="switchTab('mudanzas')">📦 Mudanzas</button>
+    <button class="tab" onclick="switchTab('expoimpo')">🚢 Expo/Impo</button>
     <button class="tab" onclick="switchTab('ramiro')">👷 Cuenta Ramiro</button>
     <button class="tab" onclick="switchTab('remitos')">🧾 Recibos</button>
     <button class="tab" onclick="switchTab('tc')">💵 Tipo de cambio</button>
@@ -579,6 +580,7 @@
           </tbody>
         </table>
       </div>
+      <div id="saldos-expoimpo-wrap" style="margin-top:20px;"></div>
     </div>
 
     <div class="section-card" id="saldos-sec-hist" style="display:none;">
@@ -931,6 +933,198 @@
     </div>
 
   </div><!-- /tab-mudanzas -->
+
+  <!-- ═══════════════ TAB: EXPO / IMPO ═══════════════ -->
+  <div id="tab-expoimpo" style="display:none;">
+
+    <div class="section-card">
+      <h3 id="ei-form-titulo">🚢 Nueva carga Expo/Impo</h3>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Fecha</label>
+          <input type="date" id="ei_fecha">
+        </div>
+        <div class="form-group">
+          <label>Tipo de operación</label>
+          <select id="ei_operacion">
+            <option value="EXPO">🚢 Exportación</option>
+            <option value="IMPO">📥 Importación</option>
+          </select>
+        </div>
+        <div class="form-group ac-wrap">
+          <label>Cliente (exportador / importador)</label>
+          <input type="text" id="ei_cliente" placeholder="Nombre del cliente..." autocomplete="off"
+            oninput="filtrarAC('ei_cliente','ac_ei_cliente',clientesNombres,false)"
+            onkeydown="manejarTecladoAC(event,'ac_ei_cliente')"
+            onblur="setTimeout(()=>cerrarAC('ac_ei_cliente'),180)">
+          <div id="ac_ei_cliente" class="ac-list"></div>
+        </div>
+        <div class="form-group">
+          <label>Destinación / Permiso</label>
+          <input type="text" id="ei_destinacion" placeholder="EC01 / IC03..." style="text-transform:uppercase;">
+        </div>
+        <div class="form-group">
+          <label>N° de factura (si ya la emitiste)</label>
+          <input type="text" id="ei_num_factura" placeholder="0001-00001234">
+        </div>
+        <div class="form-group">
+          <label>TC (obligatorio si hay valores en USD)</label>
+          <input type="number" id="ei_tc" placeholder="Ingresá el TC" oninput="recalcExpoImpo()">
+        </div>
+      </div>
+
+      <div style="margin-top:16px;">
+        <div style="font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.3px;margin-bottom:10px;">Honorarios al cliente</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Moneda honorarios</label>
+            <select id="ei_honor_moneda" onchange="recalcExpoImpo()">
+              <option value="USD">USD (× TC)</option>
+              <option value="ARS">Pesos ($)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Valor honorarios</label>
+            <input type="number" id="ei_honor_valor" placeholder="0" oninput="recalcExpoImpo()">
+          </div>
+          <div class="form-group">
+            <label>¿Tiene factura?</label>
+            <select id="ei_tiene_factura" onchange="recalcExpoImpo()">
+              <option value="si">✅ Sí — neto + IVA</option>
+              <option value="no">❌ No — sin factura (sin IVA)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Otros gastos ($)</label>
+            <input type="number" id="ei_otros" value="0" oninput="recalcExpoImpo()" placeholder="$ 0">
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:16px;">
+        <div style="font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.3px;margin-bottom:10px;">Pago a Ramiro (el valor lo definís vos)</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Moneda pago Ramiro</label>
+            <select id="ei_ramiro_moneda" onchange="recalcExpoImpo()">
+              <option value="USD">USD (× TC)</option>
+              <option value="ARS">Pesos ($)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Valor para Ramiro</label>
+            <input type="number" id="ei_ramiro_valor" placeholder="0" oninput="recalcExpoImpo()">
+          </div>
+          <div class="form-group">
+            <label>Estado pago Ramiro</label>
+            <select id="ei_ramiro_pagado">
+              <option value="no">❌ Pendiente</option>
+              <option value="si">✅ Pagado</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+        <div class="form-group">
+          <label>Observaciones</label>
+          <input type="text" id="ei_obs" placeholder="Referencia, destino...">
+        </div>
+        <div class="form-group">
+          <label>Monto cobrado ($)</label>
+          <input type="number" id="ei_monto_cobrado" value="0" oninput="recalcExpoImpo()" placeholder="$ 0">
+        </div>
+      </div>
+
+      <!-- LIQUIDACIÓN + AUTORIZACIÓN RAMIRO -->
+      <div style="margin-top:18px;background:linear-gradient(135deg,#f0fdf4,#dcfce7);border-radius:12px;padding:16px;">
+        <div style="font-size:12px;font-weight:700;color:#166534;text-transform:uppercase;letter-spacing:.3px;margin-bottom:12px;">💰 Liquidación</div>
+        <div id="ei_desglose" style="font-size:12px;color:#64748b;margin-bottom:10px;"></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;">
+          <div class="res-item">
+            <div class="res-label">Honorarios neto</div>
+            <div class="res-val" id="ei_neto">$ 0</div>
+          </div>
+          <div class="res-item">
+            <div class="res-label">IVA 21%</div>
+            <div class="res-val" id="ei_iva">$ 0</div>
+          </div>
+          <div class="res-item">
+            <div class="res-label">Total bruto</div>
+            <div class="res-val" id="ei_bruto">$ 0</div>
+          </div>
+          <div class="res-item">
+            <div class="res-label">Pago Ramiro ($)</div>
+            <div class="res-val" style="color:#dc2626;" id="ei_ramiro_pesos">$ 0</div>
+          </div>
+          <div class="res-item">
+            <div class="res-label">Total gastos</div>
+            <div class="res-val" style="color:#dc2626;" id="ei_gastos_total">$ 0</div>
+          </div>
+          <div class="res-item">
+            <div class="res-label">✅ Nos queda (neto)</div>
+            <div class="res-val green" id="ei_neto_final">$ 0</div>
+          </div>
+        </div>
+        <div id="ei_autoriz" style="margin-top:14px;"></div>
+      </div>
+
+      <div class="btn-row">
+        <button id="ei-btn-guardar"    class="btn-primary" onclick="guardarExpoImpo()" style="display:inline-flex;">💾 Guardar carga</button>
+        <button id="ei-btn-actualizar" class="btn-success" onclick="actualizarExpoImpo()" style="display:none;">💾 Actualizar carga</button>
+        <button id="ei-btn-cancelar"   class="btn-outline" onclick="cancelarEdicionExpoImpo()" style="display:none;">✕ Cancelar edición</button>
+        <button class="btn-outline" onclick="limpiarExpoImpo()">🗑 Limpiar</button>
+      </div>
+    </div>
+
+    <!-- LISTADO EXPORTADORES -->
+    <div class="section-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
+        <h3 style="margin:0;">📋 Cargas Expo/Impo</h3>
+        <div class="periodo-bar" style="margin:0;">
+          <select id="ei_filtro_op" onchange="resetPaginaExpoImpo()">
+            <option value="">Expo + Impo</option>
+            <option value="EXPO">Solo exportación</option>
+            <option value="IMPO">Solo importación</option>
+          </select>
+          <select id="ei_filtro_cliente" onchange="resetPaginaExpoImpo()">
+            <option value="">Todos los clientes</option>
+          </select>
+          <select id="ei_filtro_mes" onchange="resetPaginaExpoImpo()">
+            <option value="">Todos los meses</option>
+          </select>
+        </div>
+      </div>
+      <div class="tabla-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Tipo</th>
+              <th>Cliente</th>
+              <th>Destinación</th>
+              <th>Factura</th>
+              <th>Honorarios neto</th>
+              <th>IVA</th>
+              <th>Bruto</th>
+              <th>Gastos</th>
+              <th>Nos queda</th>
+              <th>Cobrado</th>
+              <th>Ramiro</th>
+              <th>Obs</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-expoimpo">
+            <tr><td colspan="14" style="text-align:center;color:#94a3b8;padding:24px;">Sin cargas Expo/Impo registradas</td></tr>
+          </tbody>
+          <tfoot id="tfoot-expoimpo"></tfoot>
+        </table>
+      </div>
+      <div id="expoimpo-paginacion"></div>
+    </div>
+
+  </div><!-- /tab-expoimpo -->
 
   <!-- ═══════════════ TAB: CUENTA RAMIRO ═══════════════ -->
   <div id="tab-ramiro" style="display:none;">
