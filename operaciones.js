@@ -332,14 +332,15 @@ function estadoCobro(m){
     cobrado = (m && m.cobrado) ? bruto : 0;
   }
   const saldo = bruto - cobrado;
+  const pct = bruto > 0.005 ? (cobrado / bruto) * 100 : 0;
   const ramiroHabilitado = bruto <= 0.005 ? true : (cobrado >= (bruto * 0.5) - 0.005);
   if(cobrado <= 0.005){
-    return { estado:'no', label:'❌ Sin cobrar', bg:'#fee2e2', color:'#991b1b', cobrado, saldo, ramiroHabilitado };
+    return { estado:'no', label:'❌ Sin cobrar', bg:'#fee2e2', color:'#991b1b', cobrado, saldo, ramiroHabilitado, pct };
   }
   if(saldo > 0.5){
-    return { estado:'parcial', label:`🟡 Parcial: $${fmt(cobrado)} de $${fmt(bruto)} (falta $${fmt(saldo)})`, bg:'#fef9c3', color:'#854d0e', cobrado, saldo, ramiroHabilitado };
+    return { estado:'parcial', label:`🟡 Parcial: $${fmt(cobrado)} de $${fmt(bruto)} (falta $${fmt(saldo)})`, bg:'#fef9c3', color:'#854d0e', cobrado, saldo, ramiroHabilitado, pct };
   }
-  return { estado:'si', label:'✅ Cobrado', bg:'#dcfce7', color:'#166534', cobrado, saldo, ramiroHabilitado };
+  return { estado:'si', label:'✅ Cobrado', bg:'#dcfce7', color:'#166534', cobrado, saldo, ramiroHabilitado, pct };
 }
 window.estadoCobro = estadoCobro;
 
@@ -354,16 +355,17 @@ window.toggleTarifas = function(){
 
 // ── SWITCH TAB ──
 window.switchTab = function(tab){
-  ['cargar','listado','dashboard','saldos','clientes','mudanzas','ramiro','remitos','tc'].forEach(t => {
+  ['cargar','listado','dashboard','saldos','clientes','mudanzas','expoimpo','ramiro','remitos','tc'].forEach(t => {
     document.getElementById('tab-'+t).style.display = t===tab ? 'block' : 'none';
   });
   document.querySelectorAll('.tab').forEach((btn,i) => {
-    btn.classList.toggle('active', ['cargar','listado','dashboard','saldos','clientes','mudanzas','ramiro','remitos','tc'][i]===tab);
+    btn.classList.toggle('active', ['cargar','listado','dashboard','saldos','clientes','mudanzas','expoimpo','ramiro','remitos','tc'][i]===tab);
   });
   if(tab==='listado'){ renderTabla(); renderListadoArbolFechas(); }
   if(tab==='dashboard') renderDashboard();
   if(tab==='saldos'){ renderSaldos(); renderLogVinculaciones(); }
   if(tab==='clientes')  renderTablaClientesFinales();
+  if(tab==='expoimpo')  renderExpoImpo();
   if(tab==='ramiro')    renderRamiro();
   if(tab==='remitos')   renderRemitos();
   if(tab==='tc')        renderTipoCambio();
@@ -483,6 +485,7 @@ window.actualizarFinSemPorFecha = actualizarFinSemPorFecha;
 // ── Fecha default (hora local, no UTC) ──
 document.getElementById('op_fecha').value    = fechaLocalISO();
 document.getElementById('mud_fecha').value   = fechaLocalISO();
+{ const _ef = document.getElementById('ei_fecha'); if(_ef) _ef.value = fechaLocalISO(); }
 document.getElementById('recgen_fecha').value = fechaLocalISO();
 actualizarFinSemPorFecha(); // evalúa fin de semana ya desde la primera carga de la página
 
@@ -1042,7 +1045,9 @@ onSnapshot(collection(db,'corresponsales_clientes_finales'), snap => {
 onSnapshot(query(collection(db,'corresponsales_mudanzas'), orderBy('fecha','asc')), snap => {
   mudanzas = snap.docs.map(d => ({id:d.id, ...d.data()}));
   renderMudanzas();
+  renderExpoImpo();
   const tabActivo = document.querySelector('.tab.active')?.textContent || '';
+  if(tabActivo.includes('Saldos'))    renderSaldos();
   if(tabActivo.includes('Dashboard')) renderDashboard();
   if(tabActivo.includes('Ramiro'))   renderRamiro();
   if(tabActivo.includes('Clientes')) renderTablaClientesFinales();
@@ -2402,7 +2407,7 @@ window.registrarCobroMudanza = async function(id){
   if(!m) return;
   const est = estadoCobro(m);
   const saldo = Math.max(0, est.saldo);
-  const montoTxt = prompt(`Cobro de la mudanza de ${m.cliente||''}${m.clienteFinal ? ' / '+m.clienteFinal : ''}\nBruto: $${fmt2(m.bruto)} · Cobrado: $${fmt2(est.cobrado)} · Saldo: $${fmt2(saldo)}\n\nMonto cobrado ahora ($):`, saldo > 0 ? String(Math.round(saldo*100)/100) : '');
+  const montoTxt = prompt(`Cobro de ${esExpoImpo(m) ? 'la operación ' + (m.operacion||'Expo/Impo') : 'la mudanza'} de ${m.cliente||''}${m.clienteFinal ? ' / '+m.clienteFinal : ''}\nBruto: $${fmt2(m.bruto)} · Cobrado: $${fmt2(est.cobrado)} · Saldo: $${fmt2(saldo)}\n\nMonto cobrado ahora ($):`, saldo > 0 ? String(Math.round(saldo*100)/100) : '');
   if(montoTxt === null) return;
   const monto = parseFloat(String(montoTxt).replace(',','.'));
   if(!monto || monto <= 0){ toast('⚠️ Monto inválido'); return; }
@@ -2421,7 +2426,8 @@ window.registrarCobroMudanza = async function(id){
       montoCobrado: nuevoCobrado,
       cobrado: nuevoCobrado >= (m.bruto||0) - 0.5
     });
-    toast('✅ Cobro registrado: $' + fmt(monto));
+    const _habilita = !estadoCobroRamiro(m).ramiroHabilitado && estadoCobroRamiro({ ...m, montoCobrado: nuevoCobrado }).ramiroHabilitado;
+    toast('✅ Cobro registrado: $' + fmt(monto) + (_habilita ? ' · 🔓 Ramiro autorizado a cobrar' : ''));
   } catch(e){
     toast('❌ Error al registrar el cobro: ' + e.message);
   }
@@ -2500,8 +2506,8 @@ window.renderDashboard = function(){
   const deudaTotalHoy = deudaHoyDesp + mudPendienteHoy;
 
   const etiquetaPeriodo = filtMes || 'histórico';
-  const incMudMonto = (x) => incluirMudEnTotales ? `<span style="color:#1e3a8a;font-weight:600;">📦 incluye mudanzas: $${fmt2(x)}</span>` : '<span style="color:#92400e;font-weight:600;">sin mudanzas</span>';
-  const incMud = incluirMudEnTotales ? '<span style="color:#1e3a8a;font-weight:600;">📦 incluye mudanzas</span>' : '<span style="color:#92400e;font-weight:600;">sin mudanzas</span>';
+  const incMudMonto = (x) => incluirMudEnTotales ? `<span style="color:#1e3a8a;font-weight:600;">📦 incluye mudanzas y expo/impo: $${fmt2(x)}</span>` : '<span style="color:#92400e;font-weight:600;">sin mudanzas ni expo/impo</span>';
+  const incMud = incluirMudEnTotales ? '<span style="color:#1e3a8a;font-weight:600;">📦 incluye mudanzas y expo/impo</span>' : '<span style="color:#92400e;font-weight:600;">sin mudanzas ni expo/impo</span>';
   const kpiIniCierre = filtMes ? `
     <div class="kpi" style="border-color:#fde68a;background:#fffbeb;">
       <div class="kpi-label">📂 Deuda al inicio (1/${filtMes.slice(5,7)})</div>
@@ -2516,9 +2522,9 @@ window.renderDashboard = function(){
 
   document.getElementById('kpis-wrap').innerHTML = `
     <div class="kpi accent">
-      <div class="kpi-label">Operaciones${incluirMudEnTotales?' + Mudanzas':''}</div>
+      <div class="kpi-label">Operaciones${incluirMudEnTotales?' + Mudanzas + Expo/Impo':''}</div>
       <div class="kpi-val">${cantTotal}</div>
-      <div class="kpi-sub">V:${canales.V} N:${canales.N} R:${canales.R}${incluirMudEnTotales?` · Mudanzas: ${mudFiltradas.length}`:''}</div>
+      <div class="kpi-sub">V:${canales.V} N:${canales.N} R:${canales.R}${incluirMudEnTotales?` · Mudanzas: ${mudFiltradas.filter(m => !esExpoImpo(m)).length} · Expo/Impo: ${mudFiltradas.filter(esExpoImpo).length}`:''}</div>
     </div>
     <div class="kpi">
       <div class="kpi-label">🧾 Facturado (${etiquetaPeriodo})</div>
@@ -2534,13 +2540,13 @@ window.renderDashboard = function(){
     <div class="kpi" style="border-color:#fca5a5;background:#fef2f2;">
       <div class="kpi-label">🔴 Deuda total pendiente HOY</div>
       <div class="kpi-val" style="color:#dc2626;font-size:30px;">$${fmt2(deudaTotalHoy)}</div>
-      <div class="kpi-sub">${filtCorr ? `Solo ${filtCorr}` : `Despachantes: $${fmt2(deudaHoyDesp)} · Mudanzas: $${fmt2(mudPendienteHoy)}`}${aFavorHoy>0.005?` · A favor: $${fmt2(aFavorHoy)}`:''} · ${incMudMonto(mudPendienteHoy)}</div>
+      <div class="kpi-sub">${filtCorr ? `Solo ${filtCorr}` : `Despachantes: $${fmt2(deudaHoyDesp)} · Mudanzas + Expo/Impo: $${fmt2(mudPendienteHoy)}`}${aFavorHoy>0.005?` · A favor: $${fmt2(aFavorHoy)}`:''} · ${incMudMonto(mudPendienteHoy)}</div>
     </div>
     ${!incluirMudEnTotales && mudFiltradas.length ? `
     <div class="kpi" style="border-color:#bfdbfe;background:#eff6ff;">
-      <div class="kpi-label">📦 Mudanzas del período (aparte)</div>
+      <div class="kpi-label">📦 Mudanzas + Expo/Impo del período (aparte)</div>
       <div class="kpi-val" style="color:#1e3a8a;">$${fmt2(totBrutoMud)}</div>
-      <div class="kpi-sub">${mudFiltradas.length} mudanza(s) · no se filtran por despachante</div>
+      <div class="kpi-sub">${mudFiltradas.length} carga(s) (mudanzas + expo/impo) · no se filtran por despachante</div>
     </div>` : ''}
   `;
 
@@ -2605,11 +2611,13 @@ window.renderDashboard = function(){
     </div>`;
 
   const byClienteMud = {};
+  const byClienteExp = {};
   mudFiltradas.forEach(m => {
+    const dest = esExpoImpo(m) ? byClienteExp : byClienteMud;
     const cl = m.cliente || 'Sin nombre';
-    if(!byClienteMud[cl]) byClienteMud[cl] = {cant:0, bruto:0};
-    byClienteMud[cl].cant++;
-    byClienteMud[cl].bruto += m.bruto||0;
+    if(!dest[cl]) dest[cl] = {cant:0, bruto:0};
+    dest[cl].cant++;
+    dest[cl].bruto += m.bruto||0;
   });
 
   const mudResidenciaPendiente = mudanzas
@@ -2643,9 +2651,22 @@ window.renderDashboard = function(){
       </table>
     </div>`;
 
+  const cardExpoImpo = `
+    <div class="section-card" style="margin:0;">
+      <h3>🚢 Expo/Impo por cliente</h3>
+      <table style="width:100%;font-size:11.5px;border-collapse:collapse;">
+        <thead><tr style="background:#f0f4f8;color:#1e3a8a;"><th style="padding:5px 6px;text-align:left;">Cliente</th><th style="padding:5px 6px;text-align:right;">Cant.</th><th style="padding:5px 6px;text-align:right;">Total $</th></tr></thead>
+        <tbody>
+          ${Object.entries(byClienteExp).sort((a,b)=>b[1].bruto-a[1].bruto).map(([k,v]) =>
+            `<tr style="border-bottom:1px solid #f1f5f9;"><td style="padding:7px;">${k}</td><td style="padding:7px;text-align:right;">${v.cant}</td><td style="padding:7px;text-align:right;font-weight:700;color:#059669;">$${fmt2(v.bruto)}</td></tr>`
+          ).join('') || '<tr><td colspan="3" style="text-align:center;color:#94a3b8;padding:12px;">Sin expo/impo en el período</td></tr>'}
+        </tbody>
+      </table>
+    </div>`;
+
   document.getElementById('dash-detalle').innerHTML = filtCorr
     ? cardDespachantes
-    : (cardDespachantes + cardResidencia + cardMudanzas);
+    : (cardDespachantes + cardResidencia + cardMudanzas + cardExpoImpo);
 };
 
 // ── CORREGIR ETIQUETAS VIEJAS (Sobre→Armado, SENASA-P→SENASA-Embalaje) ──
@@ -2883,6 +2904,8 @@ function renderSaldos(){
       }).join('');
     }
   }
+
+  renderSaldosExpoImpo(filtMesSaldos, filtDespSaldos);
 
   const tablaSaldosCard = tbodySaldos ? tbodySaldos.closest('.section-card') : null;
   if(tablaSaldosCard && !document.getElementById('nota-saldo-iva')){
@@ -3570,7 +3593,8 @@ window.limpiarMudanza = function(){
 };
 
 window.eliminarMudanza = async function(id){
-  if(!confirm('¿Eliminar esta mudanza?')) return;
+  const _mEl = mudanzas.find(x => x.id === id);
+  if(!confirm(esExpoImpo(_mEl) ? '¿Eliminar esta carga Expo/Impo? También se borra su pago pendiente a Ramiro y sus cobros registrados.' : '¿Eliminar esta mudanza?')) return;
   await deleteDoc(doc(db,'corresponsales_mudanzas',id));
   // También se borran sus cobros registrados, para que no queden huérfanos
   for(const c of mudanzasCobros.filter(x => x.mudanzaId === id)){
@@ -3698,7 +3722,7 @@ function renderFiltrosMudanzas(){
   const cliSel = document.getElementById('mud_filtro_cliente');
   if(!cliSel) return;
   const v = cliSel.value;
-  const nombres = [...new Set(mudanzas.map(m => m.cliente).filter(Boolean))].sort();
+  const nombres = [...new Set(soloMudanzas().map(m => m.cliente).filter(Boolean))].sort();
   cliSel.innerHTML = '<option value="">Todos los clientes</option>' +
     nombres.map(n => `<option value="${n}">${n}</option>`).join('');
   cliSel.value = v;
@@ -3706,7 +3730,7 @@ function renderFiltrosMudanzas(){
   const mesSel = document.getElementById('mud_filtro_mes');
   if(mesSel){
     const vm = mesSel.value;
-    const meses = [...new Set(mudanzas.map(m => m.fecha?.slice(0,7)).filter(Boolean))].sort().reverse();
+    const meses = [...new Set(soloMudanzas().map(m => m.fecha?.slice(0,7)).filter(Boolean))].sort().reverse();
     mesSel.innerHTML = '<option value="">Todos los meses</option>' +
       meses.map(m => `<option value="${m}">${m}</option>`).join('');
     mesSel.value = vm;
@@ -3718,7 +3742,7 @@ function filtrarMudanzas(){
   const filtMes     = document.getElementById('mud_filtro_mes')?.value || '';
   const filtDesde   = document.getElementById('mud_filtro_fecha_desde')?.value || '';
   const filtHasta   = document.getElementById('mud_filtro_fecha_hasta')?.value || '';
-  let out = [...mudanzas];
+  let out = [...soloMudanzas()];
   if(filtCliente) out = out.filter(m => m.cliente === filtCliente);
   if(filtMes)      out = out.filter(m => m.fecha && m.fecha.startsWith(filtMes));
   if(filtDesde)    out = out.filter(m => (m.fecha||'') >= filtDesde);
@@ -3892,6 +3916,392 @@ window.exportarMudanzas = function(){
   XLSX.writeFile(wb, nombreArchivo);
 };
 
+// ══════════════════════════════ EXPO / IMPO ══════════════════════════════
+// Carga para un exportador/importador: el cliente es el exportador/importador (se le cobran
+// honorarios) y el pago a Ramiro lo define el usuario a mano (USD o $). Se guarda en la MISMA
+// colección que las mudanzas (corresponsales_mudanzas) con tipoCarga:'expoimpo' y el mismo
+// formato de campos, así entra solo en el Dashboard, en el historial de cobros con fecha
+// (corresponsales_mudanzas_cobros) y en la vinculación automática desde Caja, igual que una
+// mudanza. Ramiro queda AUTORIZADO a cobrar cuando se cobró el 50% o más del total bruto.
+
+function esExpoImpo(m){ return !!m && m.tipoCarga === 'expoimpo'; }
+function soloMudanzas(){ return mudanzas.filter(m => !esExpoImpo(m)); }
+function soloExpoImpo(){ return mudanzas.filter(esExpoImpo); }
+
+// Igual que estadoCobro() pero en Expo/Impo sin honorarios cargados NO se autoriza el pago a Ramiro
+function estadoCobroRamiro(m){
+  const est = estadoCobro(m);
+  if(esExpoImpo(m) && !((m.bruto || 0) > 0.005)) est.ramiroHabilitado = false;
+  return est;
+}
+window.estadoCobroRamiro = estadoCobroRamiro;
+
+window.recalcExpoImpo = function(){
+  const g = (id) => document.getElementById(id);
+  if(!g('ei_tc')) return null;
+  const setTxt = (id, t) => { const el = g(id); if(el) el.textContent = t; };
+
+  const tcRaw = parseFloat(g('ei_tc').value);
+  const tc = tcRaw > 0 ? tcRaw : 0;
+  const honorMoneda  = g('ei_honor_moneda').value === 'ARS' ? 'ARS' : 'USD';
+  const honorValor   = parseFloat(g('ei_honor_valor').value) || 0;
+  const ramiroMoneda = g('ei_ramiro_moneda').value === 'ARS' ? 'ARS' : 'USD';
+  const ramiroValor  = parseFloat(g('ei_ramiro_valor').value) || 0;
+  const otros        = parseFloat(g('ei_otros').value) || 0;
+  const tieneFactura = g('ei_tiene_factura').value !== 'no';
+  const montoCobrado = parseFloat(g('ei_monto_cobrado').value) || 0;
+
+  // El TC solo es obligatorio si algún valor está en USD
+  const necesitaTC = (honorMoneda === 'USD' && honorValor > 0) || (ramiroMoneda === 'USD' && ramiroValor > 0);
+  const tcFalta = necesitaTC && !tc;
+
+  const honorNeto   = honorMoneda === 'USD' ? honorValor * tc : honorValor;
+  const iva         = tieneFactura ? honorNeto * 0.21 : 0;
+  const bruto       = honorNeto + iva;
+  const gastoRamiro = ramiroMoneda === 'USD' ? ramiroValor * tc : ramiroValor;
+  const totalGastos = gastoRamiro + otros;
+  const netofinal   = honorNeto - totalGastos;
+  const saldoCobro  = bruto - montoCobrado;
+  const cobradoCompleto = bruto > 0.005 && montoCobrado >= (bruto - 0.5);
+
+  const vals = { tc, honorMoneda, honorValor, honorNeto, iva, bruto, tieneFactura,
+                 ramiroMoneda, ramiroValor, gastoRamiro, otros, totalGastos, netofinal,
+                 montoCobrado, saldoCobro, cobradoCompleto, tcFalta };
+
+  const tcEl = g('ei_tc');
+  tcEl.style.borderColor = tcFalta ? '#dc2626' : '';
+  tcEl.style.background  = tcFalta ? '#fef2f2' : '';
+
+  if(tcFalta){
+    ['ei_neto','ei_iva','ei_bruto','ei_ramiro_pesos','ei_gastos_total','ei_neto_final'].forEach(id => setTxt(id, '⚠️ Falta TC'));
+    g('ei_desglose').innerHTML = '<span style="color:#dc2626;font-weight:700;">⚠️ Hay valores en USD: ingresá el Tipo de Cambio (TC) para calcular la liquidación. No se puede guardar sin este dato.</span>';
+    g('ei_autoriz').innerHTML = '';
+    return vals;
+  }
+
+  setTxt('ei_neto',         '$ ' + fmt2(honorNeto));
+  setTxt('ei_iva',          tieneFactura ? '$ ' + fmt2(iva) : '— Sin factura');
+  setTxt('ei_bruto',        '$ ' + fmt2(bruto));
+  setTxt('ei_ramiro_pesos', '$ ' + fmt2(gastoRamiro));
+  setTxt('ei_gastos_total', '$ ' + fmt2(totalGastos));
+  setTxt('ei_neto_final',   '$ ' + fmt2(netofinal));
+
+  const est = estadoCobro({ bruto, montoCobrado });
+  const items = [
+    honorMoneda === 'USD' ? `Honorarios: USD ${honorValor} × TC ${tc} = $${fmt2(honorNeto)}` : `Honorarios: $${fmt2(honorNeto)}`,
+    tieneFactura ? `IVA 21%: $${fmt2(iva)}` : 'Sin factura (sin IVA)',
+    ramiroMoneda === 'USD' ? `Ramiro: USD ${ramiroValor} × TC ${tc} = $${fmt2(gastoRamiro)}` : `Ramiro: $${fmt2(gastoRamiro)}`,
+    otros > 0 ? `Otros: $${fmt2(otros)}` : null,
+    montoCobrado > 0
+      ? (cobradoCompleto ? `✅ Cobrado: $${fmt2(montoCobrado)}` : `🟡 Cobrado: $${fmt2(montoCobrado)} de $${fmt2(bruto)} (saldo $${fmt2(saldoCobro)})`)
+      : (bruto > 0 ? `❌ Sin cobrar (saldo $${fmt2(bruto)})` : null)
+  ].filter(Boolean);
+  g('ei_desglose').innerHTML = items.map(i => `<span class="tag">${i}</span>`).join(' ');
+
+  // Autorización de pago a Ramiro
+  const mitad = bruto * 0.5;
+  const habilitado = bruto > 0.005 && est.ramiroHabilitado;
+  let authHtml;
+  if(bruto <= 0.005){
+    authHtml = `<div style="padding:10px 14px;border-radius:10px;background:#fef9c3;color:#854d0e;font-size:13px;font-weight:700;">⏳ Cargá los honorarios para saber cuándo queda autorizado el pago a Ramiro (se autoriza al cobrar el 50% o más del total bruto).</div>`;
+  } else if(habilitado){
+    authHtml = `<div style="padding:10px 14px;border-radius:10px;background:#dcfce7;color:#166534;font-size:13px;font-weight:700;">🔓 PAGO A RAMIRO AUTORIZADO — cobrado ${est.pct.toFixed(1)}% ($${fmt2(montoCobrado)} de $${fmt2(bruto)})</div>`;
+  } else {
+    authHtml = `<div style="padding:10px 14px;border-radius:10px;background:#fee2e2;color:#991b1b;font-size:13px;font-weight:700;">🔒 Pago a Ramiro NO autorizado todavía — cobrado ${est.pct.toFixed(1)}%. Se autoriza al cobrar el 50% ($${fmt2(mitad)}): faltan $${fmt2(Math.max(0, mitad - montoCobrado))}.</div>`;
+  }
+  g('ei_autoriz').innerHTML = authHtml;
+  return vals;
+};
+
+// Lee y valida el formulario. Devuelve los datos a guardar (formato mudanza), o null si falta algo.
+function armarDatosExpoImpo(){
+  const g = (id) => document.getElementById(id);
+  const cliente     = g('ei_cliente').value.trim().toUpperCase();
+  const destinacion = g('ei_destinacion').value.trim().toUpperCase();
+  const numFactura  = g('ei_num_factura').value.trim();
+  const fecha       = g('ei_fecha').value;
+  if(!cliente){ toast('Ingresá el cliente (exportador/importador)'); return null; }
+  if(!fecha){ toast('Ingresá la fecha'); return null; }
+  const v = recalcExpoImpo();
+  if(v.tcFalta){ toast('⚠️ Falta el TC: hay valores en USD'); g('ei_tc').focus(); return null; }
+  if(!(v.ramiroValor > 0)){ toast('⚠️ Ingresá el valor que le vas a pagar a Ramiro'); g('ei_ramiro_valor').focus(); return null; }
+  return {
+    tipoCarga: 'expoimpo',
+    operacion: g('ei_operacion').value === 'IMPO' ? 'IMPO' : 'EXPO',
+    fecha, cliente, clienteFinal: '', destinacion, numFactura,
+    tc: v.tc,
+    valorUsd: v.honorMoneda === 'USD' ? v.honorValor : 0,
+    honorMoneda: v.honorMoneda, honorValor: v.honorValor,
+    honorNeto: v.honorNeto, iva: v.iva, bruto: v.bruto,
+    precinto: 0, fiscal: 0, digitalizacion: 0,
+    ramiroMoneda: v.ramiroMoneda, ramiroValor: v.ramiroValor,
+    ramiroUsd: v.ramiroMoneda === 'USD' ? v.ramiroValor : 0,
+    gastoRamiro: v.gastoRamiro,
+    otros: v.otros, totalGastos: v.totalGastos, netoFinal: v.netofinal,
+    tieneFactura: v.tieneFactura,
+    vencimientoResidencia: '', residenciaCancelada: false,
+    ramiroPagado: g('ei_ramiro_pagado').value,
+    montoCobrado: v.montoCobrado,
+    cobrado: v.cobradoCompleto,
+    obs: g('ei_obs').value.trim()
+  };
+}
+
+window.guardarExpoImpo = async function(){
+  const datos = armarDatosExpoImpo();
+  if(!datos) return;
+  try {
+    const ref = await addDoc(collection(db,'corresponsales_mudanzas'), {
+      ...datos, cargadoPor: user.username, ts: Date.now()
+    });
+    // Si ya se carga con un monto cobrado, queda registrado como cobro de la fecha de la carga
+    if(datos.montoCobrado > 0){
+      await addDoc(collection(db,'corresponsales_mudanzas_cobros'), {
+        mudanzaId: ref.id, fecha: datos.fecha, monto: datos.montoCobrado,
+        cargadoPor: user.username, ts: Date.now()
+      });
+    }
+    toast('✅ Carga ' + datos.operacion + ' guardada');
+    limpiarExpoImpo();
+  } catch(e){
+    toast('❌ Error: ' + e.message, true);
+  }
+};
+
+window.limpiarExpoImpo = function(){
+  const g = (id) => document.getElementById(id);
+  g('ei_operacion').value = 'EXPO';
+  g('ei_cliente').value = '';
+  g('ei_destinacion').value = '';
+  g('ei_num_factura').value = '';
+  g('ei_tc').value = '';
+  g('ei_honor_moneda').value = 'USD';
+  g('ei_honor_valor').value = '';
+  g('ei_otros').value = '0';
+  g('ei_tiene_factura').value = 'si';
+  g('ei_ramiro_moneda').value = 'USD';
+  g('ei_ramiro_valor').value = '';
+  g('ei_ramiro_pagado').value = 'no';
+  g('ei_monto_cobrado').value = '0';
+  g('ei_obs').value = '';
+  recalcExpoImpo();
+};
+
+let expoImpoEditandoId = null;
+
+window.editarExpoImpo = function(id){
+  const x = mudanzas.find(e => e.id === id);
+  if(!x) return;
+  expoImpoEditandoId = id;
+  const g = (i) => document.getElementById(i);
+  g('ei_fecha').value         = x.fecha || '';
+  g('ei_operacion').value     = x.operacion === 'IMPO' ? 'IMPO' : 'EXPO';
+  g('ei_cliente').value       = x.cliente || '';
+  g('ei_destinacion').value   = x.destinacion || '';
+  g('ei_num_factura').value   = x.numFactura || '';
+  g('ei_tc').value            = x.tc || '';
+  g('ei_honor_moneda').value  = x.honorMoneda || 'USD';
+  g('ei_honor_valor').value   = (x.honorValor !== undefined && x.honorValor !== null) ? x.honorValor : (x.valorUsd || '');
+  g('ei_otros').value         = x.otros || 0;
+  g('ei_tiene_factura').value = x.tieneFactura === false ? 'no' : 'si';
+  g('ei_ramiro_moneda').value = x.ramiroMoneda || 'USD';
+  g('ei_ramiro_valor').value  = (x.ramiroValor !== undefined && x.ramiroValor !== null) ? x.ramiroValor : (x.ramiroUsd || '');
+  g('ei_ramiro_pagado').value = x.ramiroPagado || 'no';
+  g('ei_monto_cobrado').value = (x.montoCobrado !== undefined && x.montoCobrado !== null)
+    ? x.montoCobrado : (x.cobrado ? (x.bruto || 0) : 0);
+  g('ei_obs').value = x.obs || '';
+
+  g('ei-form-titulo').textContent = '✏️ Editando carga Expo/Impo: ' + (x.cliente || '');
+  g('ei-btn-guardar').style.display    = 'none';
+  g('ei-btn-actualizar').style.display = 'inline-flex';
+  g('ei-btn-cancelar').style.display   = 'inline-flex';
+  g('tab-expoimpo').scrollIntoView({behavior:'smooth'});
+  recalcExpoImpo();
+  toast('✏️ Carga cargada para editar');
+};
+
+window.actualizarExpoImpo = async function(){
+  if(!expoImpoEditandoId) return;
+  const datos = armarDatosExpoImpo();
+  if(!datos) return;
+  try {
+    await updateDoc(doc(db,'corresponsales_mudanzas', expoImpoEditandoId), {
+      ...datos, modificadoPor: user.username, tsEdit: Date.now()
+    });
+    toast('✅ Carga actualizada');
+    cancelarEdicionExpoImpo();
+  } catch(e){
+    toast('❌ Error: ' + e.message, true);
+  }
+};
+
+window.cancelarEdicionExpoImpo = function(){
+  expoImpoEditandoId = null;
+  const g = (id) => document.getElementById(id);
+  g('ei-form-titulo').textContent = '🚢 Nueva carga Expo/Impo';
+  g('ei-btn-guardar').style.display    = 'inline-flex';
+  g('ei-btn-actualizar').style.display = 'none';
+  g('ei-btn-cancelar').style.display   = 'none';
+  limpiarExpoImpo();
+};
+
+// ── LISTADO ──
+let expoImpoPage = 1;
+const EXPOIMPO_PAGE_SIZE = 15;
+
+window.resetPaginaExpoImpo = function(){ expoImpoPage = 1; renderExpoImpo(); };
+window.cambiarPaginaExpoImpo = function(delta){ expoImpoPage += delta; renderExpoImpo(); };
+
+function renderFiltrosExpoImpo(){
+  const cliSel = document.getElementById('ei_filtro_cliente');
+  if(!cliSel) return;
+  const todas = soloExpoImpo();
+  const v = cliSel.value;
+  const nombres = [...new Set(todas.map(x => x.cliente).filter(Boolean))].sort();
+  cliSel.innerHTML = '<option value="">Todos los clientes</option>' +
+    nombres.map(n => `<option value="${n}">${n}</option>`).join('');
+  cliSel.value = v;
+  const mesSel = document.getElementById('ei_filtro_mes');
+  if(mesSel){
+    const vm = mesSel.value;
+    const meses = [...new Set(todas.map(x => x.fecha?.slice(0,7)).filter(Boolean))].sort().reverse();
+    mesSel.innerHTML = '<option value="">Todos los meses</option>' +
+      meses.map(m => `<option value="${m}">${m}</option>`).join('');
+    mesSel.value = vm;
+  }
+}
+
+function filtrarExpoImpo(){
+  const filtCliente = document.getElementById('ei_filtro_cliente')?.value || '';
+  const filtMes     = document.getElementById('ei_filtro_mes')?.value || '';
+  const filtOp      = document.getElementById('ei_filtro_op')?.value || '';
+  let out = [...soloExpoImpo()];
+  if(filtCliente) out = out.filter(x => x.cliente === filtCliente);
+  if(filtMes)     out = out.filter(x => x.fecha && x.fecha.startsWith(filtMes));
+  if(filtOp)      out = out.filter(x => (x.operacion || 'EXPO') === filtOp);
+  out.sort((a,b) => (b.fecha||'').localeCompare(a.fecha||'') || (b.ts||0)-(a.ts||0));
+  return out;
+}
+
+function renderExpoImpo(){
+  const tbody = document.getElementById('tbody-expoimpo');
+  if(!tbody) return;
+  renderFiltrosExpoImpo();
+  const tfoot = document.getElementById('tfoot-expoimpo');
+  const pagEl = document.getElementById('expoimpo-paginacion');
+  const todas = filtrarExpoImpo();
+
+  if(!todas.length){
+    tbody.innerHTML = '<tr><td colspan="14" style="text-align:center;color:#94a3b8;padding:24px;">Sin cargas Expo/Impo registradas</td></tr>';
+    if(tfoot) tfoot.innerHTML = '';
+    if(pagEl) pagEl.innerHTML = '';
+    return;
+  }
+
+  const totalPaginas = Math.max(1, Math.ceil(todas.length / EXPOIMPO_PAGE_SIZE));
+  if(expoImpoPage > totalPaginas) expoImpoPage = totalPaginas;
+  if(expoImpoPage < 1) expoImpoPage = 1;
+  const inicio = (expoImpoPage - 1) * EXPOIMPO_PAGE_SIZE;
+  const pagina = todas.slice(inicio, inicio + EXPOIMPO_PAGE_SIZE);
+
+  tbody.innerHTML = pagina.map(x => {
+    const est = estadoCobroRamiro(x);
+    const op = x.operacion === 'IMPO' ? 'IMPO' : 'EXPO';
+    const opTag = op === 'IMPO'
+      ? '<span class="tag" style="background:#ffedd5;color:#9a3412;">IMPO</span>'
+      : '<span class="tag" style="background:#dbeafe;color:#1e3a8a;">EXPO</span>';
+    const ramiroTxt = x.ramiroMoneda === 'ARS'
+      ? `$${fmt(x.gastoRamiro)}`
+      : `USD ${x.ramiroValor||0} <span style="color:#64748b;font-size:11px;">($${fmt(x.gastoRamiro)})</span>`;
+    const ramiroEst = x.ramiroPagado === 'si'
+      ? '<span class="tag" style="background:#dcfce7;color:#166534;">✅ Pagado</span>'
+      : (est.ramiroHabilitado
+          ? '<span class="tag" style="background:#dcfce7;color:#166534;">🔓 Autorizado</span>'
+          : `<span class="tag" style="background:#fee2e2;color:#991b1b;">🔒 No autorizado (${est.pct.toFixed(0)}%)</span>`);
+    return `
+    <tr>
+      <td>${x.fecha||''}</td>
+      <td>${opTag}</td>
+      <td><strong>${x.cliente||''}</strong></td>
+      <td class="mono">${x.destinacion||'-'}</td>
+      <td class="mono">${x.numFactura||'-'}</td>
+      <td style="color:#1e3a8a;font-weight:600;">$${fmt(x.honorNeto)}</td>
+      <td>${x.tieneFactura === false ? '— s/fact' : '$'+fmt(x.iva)}</td>
+      <td style="font-weight:700;">$${fmt(x.bruto)}</td>
+      <td style="color:#dc2626;">$${fmt(x.totalGastos)}</td>
+      <td style="color:#059669;font-weight:700;">$${fmt(x.netoFinal)}</td>
+      <td><span class="tag" style="background:${est.bg};color:${est.color};">${est.label}</span></td>
+      <td>${ramiroTxt}<br>${ramiroEst}</td>
+      <td style="font-size:11px;color:#64748b;">${x.obs||''}</td>
+      <td style="display:flex;gap:6px;">
+        ${est.estado !== 'si' ? `<button class="btn-success" style="padding:4px 10px;font-size:12px;" title="Registrar un cobro con su fecha" onclick="registrarCobroMudanza('${x.id}')">💰 Cobro</button>` : ''}
+        <button class="btn-outline" style="padding:4px 10px;font-size:12px;" onclick="editarExpoImpo('${x.id}')">✏️ Editar</button>
+        <button class="btn-danger" onclick="eliminarMudanza('${x.id}')">✕</button>
+      </td>
+    </tr>`;
+  }).join('');
+
+  if(tfoot){
+    const sum = (k) => todas.reduce((a,b) => a + (b[k]||0), 0);
+    tfoot.innerHTML = `
+      <tr style="background:#f0f4f8;font-weight:700;border-top:2px solid #1e3a8a;">
+        <td colspan="5">TOTAL (${todas.length} carga${todas.length===1?'':'s'})</td>
+        <td style="color:#1e3a8a;">$${fmt(sum('honorNeto'))}</td>
+        <td>$${fmt(sum('iva'))}</td>
+        <td style="color:#059669;">$${fmt(sum('bruto'))}</td>
+        <td style="color:#dc2626;">$${fmt(sum('totalGastos'))}</td>
+        <td style="color:#059669;">$${fmt(sum('netoFinal'))}</td>
+        <td colspan="4"></td>
+      </tr>`;
+  }
+
+  if(pagEl) pagEl.innerHTML = `
+    <div class="pagin-bar">
+      <button onclick="cambiarPaginaExpoImpo(-1)" ${expoImpoPage<=1?'disabled':''}>‹ Anterior</button>
+      <span>${expoImpoPage}/${totalPaginas}</span>
+      <button onclick="cambiarPaginaExpoImpo(1)" ${expoImpoPage>=totalPaginas?'disabled':''}>Siguiente ›</button>
+    </div>`;
+}
+window.renderExpoImpo = renderExpoImpo;
+
+// ── SALDOS: Expo/Impo por cliente (bloque dentro de la pestaña Saldos) ──
+function renderSaldosExpoImpo(filtMes, filtDesp){
+  const wrap = document.getElementById('saldos-expoimpo-wrap');
+  if(!wrap) return;
+  // Si se filtra por un despachante puntual, este bloque no aplica
+  if(filtDesp){ wrap.innerHTML = ''; return; }
+  const cargas = soloExpoImpo().filter(m => !filtMes || mesDeFecha(m.fecha) === filtMes);
+  const porCliente = {};
+  cargas.forEach(m => {
+    const k = m.cliente || 'Sin nombre';
+    if(!porCliente[k]) porCliente[k] = { cant:0, facturado:0, cobrado:0 };
+    const est = estadoCobro(m);
+    porCliente[k].cant++;
+    porCliente[k].facturado += m.bruto || 0;
+    porCliente[k].cobrado   += Math.min(est.cobrado, m.bruto || 0);
+  });
+  const filas = Object.entries(porCliente).sort((a,b) => (b[1].facturado - b[1].cobrado) - (a[1].facturado - a[1].cobrado));
+  const totF = filas.reduce((a,[,v]) => a + v.facturado, 0);
+  const totC = filas.reduce((a,[,v]) => a + v.cobrado, 0);
+  wrap.innerHTML = `
+    <div style="font-size:13px;font-weight:700;color:#1e3a8a;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">🚢 Expo/Impo por cliente${filtMes ? ' — ' + filtMes : ''}</div>
+    <div style="font-size:11px;color:#94a3b8;margin-bottom:8px;">Facturado = total bruto de las cargas Expo/Impo${filtMes ? ' del mes' : ''}. Cobrado = lo cobrado de esas cargas (💰 Cobro en la pestaña Expo/Impo o vinculación automática desde Caja).</div>
+    <div class="tabla-wrap">
+      <table>
+        <thead><tr><th>Cliente</th><th>Cargas</th><th>Facturado</th><th>Cobrado</th><th>Saldo</th></tr></thead>
+        <tbody>
+          ${filas.map(([k,v]) => {
+            const saldo = v.facturado - v.cobrado;
+            const color = saldo > 0.005 ? '#dc2626' : '#64748b';
+            const etq   = saldo > 0.005 ? '⚠️ Debe' : '✔ Al día';
+            return `<tr><td><strong>${k}</strong></td><td>${v.cant}</td><td>$${fmt2(v.facturado)}</td><td style="color:#059669;">$${fmt2(v.cobrado)}</td><td style="font-weight:700;color:${color};">$${fmt2(saldo)} <span style="font-weight:600;font-size:11px;">${etq}</span></td></tr>`;
+          }).join('') || `<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:16px;">${filtMes ? 'Sin cargas Expo/Impo en ' + filtMes : 'Sin cargas Expo/Impo registradas'}</td></tr>`}
+        </tbody>
+        ${filas.length ? `<tfoot><tr style="background:#f0f4f8;font-weight:700;border-top:2px solid #1e3a8a;"><td>TOTAL</td><td></td><td>$${fmt2(totF)}</td><td style="color:#059669;">$${fmt2(totC)}</td><td style="color:${totF-totC>0.005?'#dc2626':'#64748b'};">$${fmt2(totF-totC)}</td></tr></tfoot>` : ''}
+      </table>
+    </div>`;
+}
+
 // ══════════════════════════════ CUENTA RAMIRO ══════════════════════════════
 
 let ramiroMesesSeleccionados = new Set(); // vacío = todos los meses
@@ -4012,16 +4422,20 @@ window.renderRamiro = function(){
   });
 
   mudanzas.forEach(m => {
+    const ei  = esExpoImpo(m);
+    const est = estadoCobroRamiro(m);
     itemsTodos.push({
-      tipo: 'Mudanza',
+      tipo: ei ? 'Expo/Impo' : 'Mudanza',
       fecha: m.fecha,
       cliente: m.cliente || '',
       destinacion: m.destinacion || '',
-      detalle: m.obs || '',
-      ramiroUsd: m.ramiroUsd || 190,
-      pesos: m.gastoRamiro || (m.ramiroUsd || 190) * (m.tc || tc),
+      detalle: ei ? ((m.operacion || 'EXPO') + (m.obs ? ' · ' + m.obs : '')) : (m.obs || ''),
+      ramiroUsd: ei ? (m.ramiroMoneda === 'ARS' ? 0 : (m.ramiroValor || 0)) : (m.ramiroUsd || 190),
+      ramiroMoneda: ei ? (m.ramiroMoneda || 'USD') : 'USD',
+      pesos: ei ? (m.gastoRamiro || 0) : (m.gastoRamiro || (m.ramiroUsd || 190) * (m.tc || tc)),
       estado: m.ramiroPagado || 'no',
-      cobrado: estadoCobro(m).ramiroHabilitado,
+      cobrado: est.ramiroHabilitado,
+      pctCobrado: est.pct,
       id: m.id,
       col: 'mudanzas'
     });
@@ -4071,7 +4485,7 @@ window.renderRamiro = function(){
     <div class="kpi">
       <div class="kpi-label">Mudanzas</div>
       <div class="kpi-val">${items.filter(i=>i.tipo==='Mudanza').length}</div>
-      <div class="kpi-sub">Kotinya: ${items.filter(i=>i.tipo==='Kotinya').length}</div>
+      <div class="kpi-sub">Kotinya: ${items.filter(i=>i.tipo==='Kotinya').length} · Expo/Impo: ${items.filter(i=>i.tipo==='Expo/Impo').length}</div>
     </div>
   `;
 
@@ -4095,12 +4509,12 @@ window.renderRamiro = function(){
     return `
       <tr>
         <td><input type="checkbox" ${tildada?'checked':''} onchange="toggleRamiroItemSeleccion('${key}', this.checked)"></td>
-        <td><span class="tag" style="${i.tipo==='Kotinya'?'background:#fef9c3;color:#92400e':'background:#dbeafe;color:#1e3a8a'}">${i.tipo}</span></td>
+        <td><span class="tag" style="${i.tipo==='Kotinya'?'background:#fef9c3;color:#92400e':(i.tipo==='Expo/Impo'?'background:#ede9fe;color:#5b21b6':'background:#dbeafe;color:#1e3a8a')}">${i.tipo}</span></td>
         <td>${i.fecha||''}</td>
         <td><strong>${i.cliente}</strong></td>
         <td class="mono">${i.destinacion||'-'}</td>
         <td style="font-size:12px;color:#64748b;">${i.detalle}</td>
-        <td style="font-weight:700;color:#dc2626;">USD ${i.ramiroUsd}</td>
+        <td style="font-weight:700;color:#dc2626;">${i.ramiroMoneda === 'ARS' ? '<span style="color:#64748b;font-weight:600;">en $</span>' : 'USD ' + i.ramiroUsd}</td>
         <td>$${fmt(i.pesos)}</td>
         <td>
           ${i.estado === 'si'
@@ -4110,8 +4524,8 @@ window.renderRamiro = function(){
         <td style="display:flex;gap:6px;flex-wrap:wrap;">
           ${i.estado === 'no'
             ? (i.col === 'mudanzas' && !i.cobrado
-                ? '<span class="tag" style="background:#fee2e2;color:#991b1b;">⏳ Falta cobrar el 50%</span>'
-                : `<button class="btn-success" style="font-size:11px;padding:4px 10px;" onclick="pagarRamiroItem('${i.id}','${i.col}')">Marcar pagado</button>`)
+                ? `<span class="tag" style="background:#fee2e2;color:#991b1b;">${i.tipo === 'Expo/Impo' ? `⏳ Cobrado ${Math.round(i.pctCobrado||0)}% · falta llegar al 50%` : '⏳ Falta cobrar el 50%'}</span>`
+                : `${i.tipo === 'Expo/Impo' ? '<span class="tag" style="background:#dcfce7;color:#166534;">🔓 Autorizado</span>' : ''}<button class="btn-success" style="font-size:11px;padding:4px 10px;" onclick="pagarRamiroItem('${i.id}','${i.col}')">Marcar pagado</button>`)
             : `<button class="btn-outline" style="font-size:11px;padding:4px 10px;" onclick="editarRamiroItem('${i.id}','${i.col}')">✏️ Editar</button>`}
           <button class="btn-danger" onclick="eliminarRamiroItem('${i.id}','${i.col}','${i.tipo}')">🗑</button>
         </td>
@@ -4231,7 +4645,9 @@ window.editarRamiroItem = async function(id, col){
 window.eliminarRamiroItem = async function(id, col, tipo){
   const msg = tipo === 'Mudanza'
     ? '¿Eliminar esta mudanza? Se borra el registro completo, no solo la deuda de Ramiro.'
-    : '¿Eliminar esta operación Kotinya? Se borra el registro completo, no solo la deuda de Ramiro.';
+    : (tipo === 'Expo/Impo'
+        ? '¿Eliminar esta carga Expo/Impo? Se borra el registro completo, no solo la deuda de Ramiro.'
+        : '¿Eliminar esta operación Kotinya? Se borra el registro completo, no solo la deuda de Ramiro.');
   if(!confirm(msg)) return;
   const colName = col === 'ops' ? 'despachantees_ops' : 'corresponsales_mudanzas';
   await deleteDoc(doc(db, colName, id));
@@ -4251,10 +4667,10 @@ window.pagarRamiroItem = async function(id, col){
 };
 
 window.marcarTodoPagadoRamiro = async function(){
-  if(!confirm('¿Marcar TODOS los pendientes como pagados a Ramiro? (Solo se marcarán mudanzas con 50% o más ya cobrado)')) return;
+  if(!confirm('¿Marcar TODOS los pendientes como pagados a Ramiro? (Solo se marcarán mudanzas y expo/impo con 50% o más ya cobrado)')) return;
   const pending = [
     ...operaciones.filter(o => o.esKotinya && o.ramiroOPagado !== 'si').map(o => ({id:o.id, col:'despachantees_ops', campo:'ramiroOPagado'})),
-    ...mudanzas.filter(m => m.ramiroPagado !== 'si' && estadoCobro(m).ramiroHabilitado).map(m => ({id:m.id, col:'corresponsales_mudanzas', campo:'ramiroPagado'}))
+    ...mudanzas.filter(m => m.ramiroPagado !== 'si' && estadoCobroRamiro(m).ramiroHabilitado).map(m => ({id:m.id, col:'corresponsales_mudanzas', campo:'ramiroPagado'}))
   ];
   for(const p of pending){
     await updateDoc(doc(db, p.col, p.id), { [p.campo]: 'si' });
@@ -4652,4 +5068,5 @@ window.migrarFechasPagos = async function(){
 // ── INIT ──
 recalcularFormulario();
 recalcMudanza();
+recalcExpoImpo();
 renderListadoArbolFechas();
