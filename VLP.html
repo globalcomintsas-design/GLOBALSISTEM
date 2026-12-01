@@ -81,6 +81,7 @@ tr:hover td{background:#fafbff;}
 .badge-sali{background:#fef9c3;color:#854d0e;}
 .badge-pres{background:#f3e8ff;color:#6b21a8;}
 .badge-anul{background:#fee2e2;color:#991b1b;}
+.badge-ofic{background:#ffedd5;color:#9a3412;}
 .badge-factura{background:#fef3c7;color:#92400e;}
 .badge-provisoria{background:#fef3c7;color:#92400e;}
 .modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;justify-content:center;align-items:flex-start;padding:20px;overflow-y:auto;}
@@ -309,8 +310,9 @@ tr:hover td{background:#fafbff;}
                 <label><input type="checkbox" value="SALI" onchange="mselUpdateLabel('mselSimPend');renderPendientes()"> SALI</label>
                 <label><input type="checkbox" value="PRES" onchange="mselUpdateLabel('mselSimPend');renderPendientes()"> PRES</label>
                 <label><input type="checkbox" value="ANUL" onchange="mselUpdateLabel('mselSimPend');renderPendientes()"> ANUL</label>
+                <label><input type="checkbox" value="OFIC" onchange="mselUpdateLabel('mselSimPend');renderPendientes()"> OFIC</label>
                 <div class="msel-actions">
-                  <button type="button" onclick="mselSetValues('mselSimPend',['CANC','AUTO','SALI','PRES','ANUL']);renderPendientes()">Todos</button>
+                  <button type="button" onclick="mselSetValues('mselSimPend',['CANC','AUTO','SALI','PRES','ANUL','OFIC']);renderPendientes()">Todos</button>
                   <button type="button" onclick="mselSetValues('mselSimPend',[]);renderPendientes()">Ninguno</button>
                 </div>
               </div>
@@ -1246,15 +1248,16 @@ async function procesarDatosExcelDUX(raw, nombreArchivo, ref) {
     // ============================================================
     // CÁLCULO DE fecha_operativa — REGLA VIGENTE (ver diseño acordado)
     // ------------------------------------------------------------
-    // 1) Estado SIM === 'OFIC'  -> se descarta por completo. Mientras la
-    //    operación esté en OFIC, GLOBALCOMINT todavía no la armó (no
-    //    importa si ya hay Bordo/Plaza/Retiro AFIP cargados en DUX).
-    //    fecha_operativa = null, NO entra a Fechas Faltantes.
+    // 1) Estado SIM === 'OFIC'  -> SE TRATA IGUAL QUE AUTO/CANC/SALI/PRES
+    //    (ver caso 3). Si tiene alguno de los datos que traen las demás
+    //    (Bordo/Plaza o, en su defecto, Retiro AFIP), entra a Pendientes
+    //    (con fecha provisoria si solo tiene Retiro AFIP). Si no tiene
+    //    ninguno, queda sin fecha y no aparece en ningún listado.
     // 2) Estado SIM === 'ANUL'  -> fecha_operativa = Retiro AFIP (si está).
     //    Si no está, fecha_operativa = null y NO entra a Fechas Faltantes
     //    (son las que anula directamente la oficina de aduana, sin
     //    trabajo nuestro de por medio). SIN CAMBIOS respecto a antes.
-    // 3) Cualquier otro estado (AUTO/CANC/SALI/PRES):
+    // 3) Cualquier otro estado (OFIC/AUTO/CANC/SALI/PRES):
     //    a) Si tiene el campo que corresponde según tipo — Mercadería a
     //       bordo para EXPO, Plaza/Cumplido para el resto — SIN fallback
     //       cruzado entre ambos (una EXPO sin Bordo NUNCA toma Plaza) ->
@@ -1274,14 +1277,11 @@ async function procesarDatosExcelDUX(raw, nombreArchivo, ref) {
     let fechaVinoDeDux=false;
     let esProvisoria=false;
 
-    if(estadoSim==='OFIC') {
-      // Caso 1: descartada por completo.
-      fechaOp=null;
-    } else if(estadoSim==='ANUL') {
+    if(estadoSim==='ANUL') {
       // Caso 2: sin cambios.
       if(r[COL_RETIRO_AFIP]) { fechaOp=parseExcelDate(r[COL_RETIRO_AFIP]); if(fechaOp&&!isNaN(fechaOp)) fechaVinoDeDux=true; else fechaOp=null; }
     } else {
-      // Caso 3: AUTO / CANC / SALI / PRES
+      // Caso 3: OFIC / AUTO / CANC / SALI / PRES
       const campoReal = (tipoOp==='EXPORTACION') ? r[COL_BORDO] : r[COL_PLAZA];
       if(campoReal) {
         const f=parseExcelDate(campoReal);
@@ -1797,7 +1797,7 @@ window.renderConciliacion=function() {
   sel.value=meses.includes(cur)?cur:(meses[0]||'');
   const mes=sel.value;
   const base=allOps.filter(o=>!o.archivada&&o.fecha_operativa&&o.mes_operativo===mes);
-  const estados=['AUTO','CANC','SALI','PRES','ANUL'];
+  const estados=['AUTO','CANC','SALI','PRES','ANUL','OFIC'];
   let tp=0,tg=0;
   let html=estados.map(e=>{
     const del=base.filter(o=>o.estado_sim===e);
@@ -2219,18 +2219,17 @@ window.renderFechasFaltantes=function() {
   const filtTipo=mselGetValues('mselTipoFF');
   const verDescartadas=document.getElementById('filtroVerDescartadasFF')?.checked||false;
 
-  // Entran al reporte SOLO las operaciones no-OFIC y no-ANUL que tienen
+  // Entran al reporte SOLO las operaciones no-ANUL que tienen
   // fecha_operativa_provisional=true: o sea, tienen Retiro de Legajo AFIP
   // cargado pero todavía les falta el dato real (Mercadería a bordo para
   // EXPO, Plaza/Cumplido para el resto). Las que no tienen NINGÚN dato
   // (ni AFIP ni bordo/plaza) no entran acá — no se consideran realizadas
   // todavía, así que no aparecen en ningún reporte hasta que DUX traiga
   // al menos uno de esos datos.
-  // Las OFIC se descartan siempre (todavía no les toca el turno) y las
-  // ANUL tienen su propio circuito aparte (no entran nunca a este reporte,
+  // Las ANUL tienen su propio circuito aparte (no entran nunca a este reporte,
   // tengan o no Retiro AFIP cargado).
   const base=allOps.filter(o=>!o.archivada&&o.tipo_operacion&&o.tipo_operacion!=='REVISAR'
-    &&o.estado_sim!=='OFIC'&&o.estado_sim!=='ANUL'
+    &&o.estado_sim!=='ANUL'
     &&o.fecha_operativa_provisional);
 
   document.getElementById('ffTotal').textContent=base.filter(o=>!o.reporte_fecha_descartado).length;
@@ -2892,7 +2891,7 @@ function badgeTipo(t) {
 }
 function badgeSIM(s) {
   if(!s||s===''||s==='null')return '-';
-  const m={CANC:'badge-canc',AUTO:'badge-auto',SALI:'badge-sali',PRES:'badge-pres',ANUL:'badge-anul'};
+  const m={CANC:'badge-canc',AUTO:'badge-auto',SALI:'badge-sali',PRES:'badge-pres',ANUL:'badge-anul',OFIC:'badge-ofic'};
   return `<span class="badge ${m[s]||'badge-pendiente'}">${s}</span>`;
 }
 function badgeOrigen(o) {
