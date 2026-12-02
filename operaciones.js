@@ -4398,6 +4398,21 @@ function actualizarInfoSeleccionRamiro(){
   infoEl.textContent = `${seleccionadas.length} seleccionada(s) — USD ${fmt(totalUsd)} · $${fmt(totalPesos)}`;
 }
 
+// Estado de pago de las operaciones Kotinya: mismo criterio que la columna de cobertura del Listado
+// (cobertura FIFO sobre lo exigible, aplicando pagos por factura y pagos genéricos del despachante).
+// Una operación está "pagada" cuando ya no le queda pendiente (tolerancia $0,50).
+function estadoPagoKotinya(){
+  const map = {};
+  const desps = [...new Set(operaciones.filter(o => o.esKotinya).map(o => o.despachante).filter(Boolean))];
+  desps.forEach(d => {
+    calcularCoberturaExigibleFIFO(d).forEach(o => {
+      if(o.esKotinya) map[o.id] = { exigible: o.exigible, pendiente: o.pendiente, pagada: o.exigible > 0.005 && o.pendiente <= 0.5 };
+    });
+  });
+  return map;
+}
+window.estadoPagoKotinya = estadoPagoKotinya;
+
 window.renderRamiro = function(){
   const filtEstado = document.getElementById('ramiro_filtro_estado')?.value || '';
   const filtFecha   = document.getElementById('ramiro_filtro_fecha')?.value || '';
@@ -4405,7 +4420,9 @@ window.renderRamiro = function(){
 
   const itemsTodos = [];
 
+  const pagoKot = estadoPagoKotinya();
   operaciones.filter(o => o.esKotinya).forEach(o => {
+    const ek = pagoKot[o.id] || { pagada: false, pendiente: o.bruto || 0 };
     itemsTodos.push({
       tipo: 'Kotinya',
       fecha: o.fecha,
@@ -4415,7 +4432,8 @@ window.renderRamiro = function(){
       ramiroUsd: o.ramiroDeuda || 30,
       pesos: (o.ramiroDeuda || 30) * (o.tc || tc),
       estado: o.ramiroOPagado || 'no',
-      cobrado: true,
+      cobrado: ek.pagada,
+      pendienteOp: ek.pendiente,
       id: o.id,
       col: 'ops'
     });
@@ -4523,9 +4541,9 @@ window.renderRamiro = function(){
         </td>
         <td style="display:flex;gap:6px;flex-wrap:wrap;">
           ${i.estado === 'no'
-            ? (i.col === 'mudanzas' && !i.cobrado
-                ? `<span class="tag" style="background:#fee2e2;color:#991b1b;">${i.tipo === 'Expo/Impo' ? `⏳ Cobrado ${Math.round(i.pctCobrado||0)}% · falta llegar al 50%` : '⏳ Falta cobrar el 50%'}</span>`
-                : `${i.tipo === 'Expo/Impo' ? '<span class="tag" style="background:#dcfce7;color:#166534;">🔓 Autorizado</span>' : ''}<button class="btn-success" style="font-size:11px;padding:4px 10px;" onclick="pagarRamiroItem('${i.id}','${i.col}')">Marcar pagado</button>`)
+            ? (!i.cobrado
+                ? `<span class="tag" style="background:#fee2e2;color:#991b1b;">${i.tipo === 'Expo/Impo' ? `⏳ Cobrado ${Math.round(i.pctCobrado||0)}% · falta llegar al 50%` : (i.tipo === 'Kotinya' ? `⏳ Op. sin pagar · $${fmt(i.pendienteOp)} pend.` : '⏳ Falta cobrar el 50%')}</span>`
+                : `${(i.tipo === 'Expo/Impo' || i.tipo === 'Kotinya') ? '<span class="tag" style="background:#dcfce7;color:#166534;">🔓 Autorizado</span>' : ''}<button class="btn-success" style="font-size:11px;padding:4px 10px;" onclick="pagarRamiroItem('${i.id}','${i.col}')">Marcar pagado</button>`)
             : `<button class="btn-outline" style="font-size:11px;padding:4px 10px;" onclick="editarRamiroItem('${i.id}','${i.col}')">✏️ Editar</button>`}
           <button class="btn-danger" onclick="eliminarRamiroItem('${i.id}','${i.col}','${i.tipo}')">🗑</button>
         </td>
@@ -4549,15 +4567,15 @@ window.marcarPagadasSeleccionRamiro = async function(){
   const pendientes = seleccionadas.filter(i => i.estado !== 'si');
   if(!pendientes.length){ toast('Las seleccionadas ya están todas pagadas'); return; }
 
-  const bloqueadas = pendientes.filter(i => i.col === 'mudanzas' && !i.cobrado);
-  const aplicar = pendientes.filter(i => !(i.col === 'mudanzas' && !i.cobrado));
+  const bloqueadas = pendientes.filter(i => !i.cobrado);
+  const aplicar = pendientes.filter(i => i.cobrado);
 
   if(!aplicar.length){
-    toast('⚠️ Todas las seleccionadas son mudanzas que todavía no cobraron el 50%');
+    toast('⚠️ Ninguna de las seleccionadas está autorizada: las operaciones Kotinya deben estar pagadas y las mudanzas/expo-impo con el 50% cobrado');
     return;
   }
 
-  if(!confirm(`¿Marcar ${aplicar.length} operación(es) como pagadas a Ramiro?${bloqueadas.length ? ` (${bloqueadas.length} quedan afuera por no tener el 50% cobrado)` : ''}`)) return;
+  if(!confirm(`¿Marcar ${aplicar.length} operación(es) como pagadas a Ramiro?${bloqueadas.length ? ` (${bloqueadas.length} quedan afuera por no estar autorizadas)` : ''}`)) return;
 
   for(const i of aplicar){
     const colName = i.col === 'ops' ? 'despachantees_ops' : 'corresponsales_mudanzas';
@@ -4667,9 +4685,9 @@ window.pagarRamiroItem = async function(id, col){
 };
 
 window.marcarTodoPagadoRamiro = async function(){
-  if(!confirm('¿Marcar TODOS los pendientes como pagados a Ramiro? (Solo se marcarán mudanzas y expo/impo con 50% o más ya cobrado)')) return;
+  if(!confirm('¿Marcar TODOS los pendientes como pagados a Ramiro? (Solo se marcarán las operaciones Kotinya ya pagadas y las mudanzas/expo-impo con 50% o más cobrado)')) return;
   const pending = [
-    ...operaciones.filter(o => o.esKotinya && o.ramiroOPagado !== 'si').map(o => ({id:o.id, col:'despachantees_ops', campo:'ramiroOPagado'})),
+    ...operaciones.filter(o => o.esKotinya && o.ramiroOPagado !== 'si' && (estadoPagoKotinya()[o.id] || {}).pagada).map(o => ({id:o.id, col:'despachantees_ops', campo:'ramiroOPagado'})),
     ...mudanzas.filter(m => m.ramiroPagado !== 'si' && estadoCobroRamiro(m).ramiroHabilitado).map(m => ({id:m.id, col:'corresponsales_mudanzas', campo:'ramiroPagado'}))
   ];
   for(const p of pending){
