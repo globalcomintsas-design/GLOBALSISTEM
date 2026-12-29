@@ -709,7 +709,7 @@ tr:hover td{background:#fafbff;}
             </select>
             <div class="hint" id="eEstadoChequeHint"></div>
           </div>
-          <div class="field" id="eEndosadoAWrap" style="display:none"><label>Endosado a</label><input type="text" id="eEndosadoA" placeholder="A quién se le endosó..." /></div>
+          <div class="field" id="eEndosadoAWrap" style="display:none"><label>Endosado a</label><input type="text" id="eEndosadoA" placeholder="A quién se le endosó..." /><label style="margin-top:8px">Fecha de entrega (registra la salida)</label><input type="date" id="eFechaEndoso" /></div>
         </div>
       </div>
     </div>
@@ -1425,6 +1425,7 @@ window.abrirEditar=function(id){
   document.getElementById('eCliente').value=m.cliente;
   document.getElementById('eDetalle').value=m.detalle||'';
   document.getElementById('eImporte').value=m.importe;
+  document.getElementById('eFechaEndoso').value='';
   const pf=(m.fecha||'').split('/');
   document.getElementById('eFecha').value = pf.length===3 ? `${pf[2]}-${pf[1].padStart(2,'0')}-${pf[0].padStart(2,'0')}` : '';
   const eip=document.getElementById('eImportePreview'); if(eip) eip.textContent='';
@@ -1466,9 +1467,29 @@ window.guardarEdicion=async function(){
       data.estadoChequeManualTs = Date.now();
     }
   }
+  // Endoso marcado desde la edición: si no tiene salida, se registra como egreso.
+  const chq = allMovimientos.find(x=>x.id===editandoId);
+  const fEndoso = document.getElementById('eFechaEndoso').value;
+  const esEndosado = data.estadoCheque==='Endosado' && data.tipo==='Ingreso' && data.cuenta==='Cheque';
+  const tieneSalida = !!chq && allMovimientos.some(e=>e.origenEndosoCheque &&
+    ((e.chequesOrigenIds||[]).includes(chq.id) || (chq.numeroCheque && (e.chequesNumerosOrigen||[]).includes(chq.numeroCheque))));
+  const crearSalida = esEndosado && !tieneSalida && !!fEndoso;
+  if(esEndosado && !tieneSalida && chq && chq.estadoCheque!=='Endosado' && !fEndoso){ toast('Completá la fecha de entrega del cheque','error'); return; }
+  if(crearSalida && !data.endosadoA){ toast('Completá a quién se le endosó','error'); return; }
   const nuevaFecha = document.getElementById('eFecha').value;
   if(nuevaFecha) data.fecha = nuevaFecha.split('-').reverse().join('/');
   await updateDoc(doc(db,'movimientos',editandoId),data);
+  if(crearSalida){
+    const num = data.numeroCheque || chq.numeroCheque || '';
+    await addDoc(collection(db,'movimientos'), {
+      tipo:'Egreso', cuenta:'Cheque', factura:data.factura||'', cliente:data.endosadoA,
+      detalle:`Endoso de cheque(s) N° ${num} (recibido de ${data.cliente})`,
+      importe:data.importe, observaciones:'Generado automáticamente al endosar cheque(s)',
+      fecha:fEndoso.split('-').reverse().join('/'), ts:Date.now(), creadoPor:currentUser.nombre,
+      origenEndosoCheque:true, chequesOrigenIds:[chq.id], chequesNumerosOrigen:num?[num]:[],
+      excluirDeSaldos:true
+    });
+  }
 
   try { await guardarProveedorSiEsNuevo(clienteEditado); }
   catch(e){ console.warn('No se pudo guardar el proveedor nuevo:', e); }
