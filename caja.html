@@ -257,6 +257,7 @@ tr:hover td{background:#fafbff;}
                 <button type="button" class="btn btn-outline btn-sm" onclick="agregarFilaEndosoCheque()">➕ Agregar factura</button>
               </div>
               <div class="field full">
+<div class="field"><label>Fecha del endoso (salida)</label><input type="date" id="endosoFecha" /></div>
                 <div class="endoso-medios-title">Medios de pago</div>
                 <div class="hint" style="margin-bottom:6px;">Tildá uno o más cheques de la cartera. Si no alcanzan para cubrir el total, sumá un efectivo/transferencia como complemento.</div>
                 <div id="endosoChequeChequesWrap" class="endoso-cheque-list"></div>
@@ -673,6 +674,7 @@ tr:hover td{background:#fafbff;}
   <div class="modal">
     <div class="modal-title">Editar Movimiento <button class="modal-close" onclick="cerrarModal()">✕</button></div>
     <div class="form-grid">
+      <div class="field"><label>Fecha del movimiento</label><input type="date" id="eFecha" /></div>
       <div class="field"><label>Tipo</label><select id="eTipo"><option>Ingreso</option><option>Egreso</option></select></div>
       <div class="field"><label>Cuenta</label><select id="eCuenta" onchange="toggleChequeFieldsModal()"><option>Caja</option><option>Banco</option><option>Cheque</option><option>Mercado Pago</option><option>Dólares</option></select></div>
       <div class="field"><label>N° Factura</label><input type="text" id="eFactura" /></div>
@@ -1423,6 +1425,8 @@ window.abrirEditar=function(id){
   document.getElementById('eCliente').value=m.cliente;
   document.getElementById('eDetalle').value=m.detalle||'';
   document.getElementById('eImporte').value=m.importe;
+  const pf=(m.fecha||'').split('/');
+  document.getElementById('eFecha').value = pf.length===3 ? `${pf[2]}-${pf[1].padStart(2,'0')}-${pf[0].padStart(2,'0')}` : '';
   const eip=document.getElementById('eImportePreview'); if(eip) eip.textContent='';
   document.getElementById('eObservaciones').value=m.observaciones||'';
   cerrarACCaja('ac_eCliente');
@@ -1462,6 +1466,8 @@ window.guardarEdicion=async function(){
       data.estadoChequeManualTs = Date.now();
     }
   }
+  const nuevaFecha = document.getElementById('eFecha').value;
+  if(nuevaFecha) data.fecha = nuevaFecha.split('-').reverse().join('/');
   await updateDoc(doc(db,'movimientos',editandoId),data);
 
   try { await guardarProveedorSiEsNuevo(clienteEditado); }
@@ -1539,6 +1545,7 @@ function prepararEndosoChequeForm(){
   document.getElementById('endosoChequeFilasWrap').innerHTML = '';
   endosoChequeFilasCount = 0;
   agregarFilaEndosoCheque();
+  document.getElementById('endosoFecha').value = new Date().toLocaleDateString('en-CA');
   const selComp=document.getElementById('endosoChequeCuentaComplemento'); if(selComp) selComp.value='Caja';
   const inpComp=document.getElementById('endosoChequeMontoComplemento'); if(inpComp) inpComp.value='';
   renderListaChequesEndosoCheque(endosoChequePreseleccionarId);
@@ -1674,6 +1681,9 @@ async function guardarEndosoCheque(){
   const resumen = calcularResumenEndosoCheque();
   const { creditoAplicado, netoACubrir, totalCheques, diferencia } = resumen;
 
+  const fechaElegida = document.getElementById('endosoFecha').value;
+  const fechaEndoso = fechaElegida ? fechaElegida.split('-').reverse().join('/') : today();
+
   const btn = document.getElementById('btnGuardarMovimiento');
   if(btn){ btn.disabled = true; btn.textContent = '⏳ Guardando...'; }
 
@@ -1711,7 +1721,7 @@ async function guardarEndosoCheque(){
         detalle: detalleTxt,
         importe: totalCheques,
         observaciones: document.getElementById('observaciones').value.trim() || 'Generado automáticamente al endosar cheque(s)',
-        fecha: today(), ts: Date.now(), creadoPor: currentUser.nombre,
+        fecha: fechaEndoso, ts: Date.now(), creadoPor: currentUser.nombre,
         origenEndosoCheque: true,
         chequesOrigenIds: chequeIds,
         chequesNumerosOrigen: numerosCheques,
@@ -1730,7 +1740,7 @@ async function guardarEndosoCheque(){
         detalle: `Complemento de endoso a ${destino}` + (numerosCheques.length?` (junto con cheque(s) N° ${numerosCheques.join(', ')})`:''),
         importe: montoComplemento,
         observaciones: 'Complemento en efectivo/transferencia de un endoso de cheque(s)',
-        fecha: today(), ts: Date.now(), creadoPor: currentUser.nombre,
+        fecha: fechaEndoso, ts: Date.now(), creadoPor: currentUser.nombre,
         complementoDeEndoso: true,
         chequesOrigenIds: chequeIds
       });
@@ -2728,13 +2738,33 @@ window.exportarExcel=function(){
   poner(bal,8,formula(`I${tot}-J${tot}`,suma(8)-suma(9)));
   poner(bal,7,texto('BALANCE U$D →'));
 
-  ws['!ref']=`A1:M${bal}`;
+  let ultima=bal;
+  const soloMes = mes && !['buscar','filtroDesde','filtroHasta','filtroTipo','filtroCuenta'].some(id=>document.getElementById(id).value);
+  if(soloMes){
+    const previo=allMovimientos.filter(m=>m.cuenta!=='Dólares' && fechaOrdenable(m.fecha) && fechaOrdenable(m.fecha).slice(0,7)<mes)
+      .reduce((s,m)=>s+(m.tipo==='Ingreso'?1:-1)*Number(m.importe||0),0);
+    poner(bal+1,5,texto('SALDO ANTERIOR $'));
+    poner(bal+1,6,{t:'n',v:dec2(previo),z:'#,##0.00',s:negrita});
+    poner(bal+2,5,texto('SALDO FINAL $'));
+    poner(bal+2,6,formula(`G${bal+1}+G${bal}`,previo+suma(6)-suma(7)));
+    ultima=bal+2;
+  }
+  ws['!ref']=`A1:M${ultima}`;
   ws['!autofilter']={ref:`A1:M${fin}`};
   ws['!cols']=[11,9,16,24,28,13,14,15,13,13,12,13,28].map(wch=>({wch}));
 
   const nombre = mes || 'completa';
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,ws,'Planilla '+nombre);
+  const salidas=allMovimientos.filter(m=>m.origenEndosoCheque);
+  const sinSalida=allMovimientos.filter(c=>c.estadoCheque==='Endosado' && !salidas.some(e=>
+    (e.chequesOrigenIds||[]).includes(c.id) || (c.numeroCheque && (e.chequesNumerosOrigen||[]).includes(c.numeroCheque))));
+  if(sinSalida.length){
+    const wr=XLSX.utils.aoa_to_sheet([['Fecha de carga','N° Cheque','Recibido de','Endosado a','Importe'],
+      ...sinSalida.map(c=>[c.fecha||'',c.numeroCheque||'',c.cliente,c.endosadoA||'',dec2(c.importe)])]);
+    wr['!cols']=[14,14,28,28,16].map(wch=>({wch}));
+    XLSX.utils.book_append_sheet(wb,wr,'Endosos sin salida');
+  }
   XLSX.writeFile(wb,`Caja_${nombre}.xlsx`);
 };
 window.exportarPDF=function(){window.print();};
