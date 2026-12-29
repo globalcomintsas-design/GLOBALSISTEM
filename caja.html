@@ -1326,6 +1326,7 @@ window.filtrar = function() {
     return true;
   });
 
+  window._movsFiltrados = f;
   const totalPaginas = Math.max(1, Math.ceil(f.length / MOVIMIENTOS_PAGE_SIZE));
   if(movimientosPage > totalPaginas) movimientosPage = totalPaginas;
   if(movimientosPage < 1) movimientosPage = 1;
@@ -2686,7 +2687,56 @@ window.exportarReporteExcel=function(){
   XLSX.writeFile(wb,'Globalcomint_Reporte_'+today().replace(/\//g,'-')+'.xlsx');
   toast('Excel generado ✓','success');
 };
-window.exportarExcel=function(){document.getElementById('repDesde').value='';document.getElementById('repHasta').value='';document.getElementById('repTipo').value='todos';exportarReporteExcel();};
+// Planilla del botón Excel de Movimientos: exporta lo que está filtrado en
+// pantalla. Los totales usan SUBTOTAL, así se recalculan al filtrar en Excel.
+window.exportarExcel=function(){
+  const movs=[...(window._movsFiltrados||[])].sort((a,b)=>fechaOrdenable(a.fecha).localeCompare(fechaOrdenable(b.fecha)));
+  if(!movs.length){ toast('No hay movimientos para exportar con esos filtros','error'); return; }
+  const mes=document.getElementById('filtroMes').value;
+
+  const header=['Fecha','Tipo','Factura','Cliente','Detalle','Cuenta','Ingreso $','Egreso $','Ingreso U$D','Egreso U$D','N° Cheque','Estado Cheque','Observaciones'];
+  const rows=movs.map(m=>{
+    const usd=m.cuenta==='Dólares', v=dec2(m.importe);
+    const ing=m.tipo==='Ingreso', egr=m.tipo==='Egreso';
+    return [celdaFechaExcel(m.fecha),m.tipo,m.factura||'',m.cliente,m.detalle||'',m.cuenta,
+      ing&&!usd?v:'', egr&&!usd?v:'', ing&&usd?v:'', egr&&usd?v:'',
+      m.numeroCheque||'',m.estadoCheque||'',m.observaciones||''];
+  });
+  const ws=XLSX.utils.aoa_to_sheet([header,...rows]);
+  const fin=rows.length+1; // última fila de datos (numeración de Excel)
+  const suma=c=>rows.reduce((s,r)=>s+Number(r[c]||0),0);
+  const borde={style:'thin',color:{rgb:'B8C2CC'}};
+  const estilo=(extra)=>Object.assign({font:{sz:8,name:'Arial'},border:{top:borde,bottom:borde,left:borde,right:borde}},extra);
+  const negrita=estilo({font:{sz:9,name:'Arial',bold:true},fill:{fgColor:{rgb:'FEF2F2'}}});
+
+  for(let R=0;R<=rows.length;R++) for(let C=0;C<header.length;C++){
+    const ad=XLSX.utils.encode_cell({r:R,c:C});
+    if(!ws[ad]) ws[ad]={t:'s',v:''};
+    ws[ad].s = R===0 ? estilo({font:{sz:8,name:'Arial',bold:true,color:{rgb:'FFFFFF'}},fill:{fgColor:{rgb:'1E3A8A'}}}) : estilo({});
+    if(R>0 && ws[ad].t==='n') ws[ad].z = C===0 ? 'dd/mm/yyyy' : '#,##0.00';
+  }
+
+  // Totales: dejan una fila vacía para quedar fuera del autofiltro.
+  const poner=(r,c,celda)=>{ ws[XLSX.utils.encode_cell({r:r-1,c})]=celda; };
+  const texto=t=>({t:'s',v:t,s:negrita});
+  const formula=(f,v)=>({t:'n',f,v:dec2(v),z:'#,##0.00',s:negrita});
+  const tot=fin+2, bal=fin+3;
+  poner(tot,5,texto('TOTALES'));
+  [6,7,8,9].forEach(c=>{ const L=XLSX.utils.encode_col(c); poner(tot,c,formula(`SUBTOTAL(109,${L}2:${L}${fin})`,suma(c))); });
+  poner(bal,5,texto('BALANCE $'));
+  poner(bal,6,formula(`G${tot}-H${tot}`,suma(6)-suma(7)));
+  poner(bal,8,formula(`I${tot}-J${tot}`,suma(8)-suma(9)));
+  poner(bal,7,texto('BALANCE U$D →'));
+
+  ws['!ref']=`A1:M${bal}`;
+  ws['!autofilter']={ref:`A1:M${fin}`};
+  ws['!cols']=[11,9,16,24,28,13,14,15,13,13,12,13,28].map(wch=>({wch}));
+
+  const nombre = mes || 'completa';
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Planilla '+nombre);
+  XLSX.writeFile(wb,`Caja_${nombre}.xlsx`);
+};
 window.exportarPDF=function(){window.print();};
 
 // Exporta TODO el informe del año seleccionado en un solo Excel (reemplaza
